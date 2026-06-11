@@ -1,0 +1,1 @@
+select schedule_load_date,urno,count(*) from DTP_DATAMART.ACL.ACL_DWC_F group by 1,2 having count(*) > 1;

@@ -1,0 +1,31 @@
+*** Release Note – Airline Group Field in Flight Events ***
+
+What’s new
+We’ve added a new column called AIRLINE_GROUP to the Flight Events tables (FLIGHT_EVENTS_T and FLIGHT_EVENTS_UTC).
+
+Why this change
+Previously, the Airline Group was only available in the Flight Load dataset. To ensure consistency across datasets and make it easier to analyze events by airline group, this field is now also included in Flight Events.
+
+What it does
+
+The new column indicates which airline group the flight belongs to.
+
+Possible values are:
+
+EK – Emirates
+
+FZ – FlyDubai
+
+O – Other airlines
+
+Benefits
+
+Enables aligned reporting across Flight Load and Flight Events datasets.
+
+Simplifies filtering and grouping of events by airline group.
+
+Provides a more complete view of operational data for analysis and dashboards.
+
+Action required
+
+No action is needed from users. You will now see the AIRLINE_GROUP field available in both Flight Events tables for reporting and analysis.

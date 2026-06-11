@@ -1,0 +1,23 @@
+{
+    "tests": [
+      {
+        "name": "No_duplicate_check_in_acl_f",
+        "sql_file": "queries/ACL/No_duplicate_check_in_acl_dxb_f.sql",
+        "success_criteria": "zero_rows",
+        "description": "There is no duplication for unique key, the expected test result should return 0 rows to pass",
+        "database_name": "DTP_DATAMART",
+        "schema_name": "ACL", 
+        "table_name": "ACL_DXB_F"
+      },
+      {
+        "name": "No_duplicate_check_in_acl_dwc_f",
+        "sql_file": "queries/ACL/No_duplicate_check_in_acl_dwc_f.sql",
+        "success_criteria": "zero_rows",
+        "description": "There is no duplication for unique key, the expected test result should return 0 rows to pass",
+        "database_name": "DTP_DATAMART",
+        "schema_name": "ACL", 
+        "table_name": "ACL_DWC_F"
+      }
+    ]
+}
+  

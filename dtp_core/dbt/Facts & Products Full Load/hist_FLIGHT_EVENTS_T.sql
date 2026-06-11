@@ -1,0 +1,289 @@
+{{
+    config(
+        materialized='table',
+        full_refresh=true,
+        on_schema_change='fail'
+    )
+}}
+
+with f_events
+as
+(
+    select f."Flight_Movement_SK"
+        , f."Event_Code"
+        , f."Event_Desc"
+        , f."Timestamp_Code"
+        , f."Timestamp_Type_Desc" as TIMESTAMP_TYPE_DESC
+        , f."Data_Source"
+        , cast(f."Event_Timestamp" as datetime) as "Event_Timestamp"
+        , cast(f."Load_Date" as datetime) as "Load_Date"
+    from dtp_datamart.flight.flight_events_f f 
+), events_pvt
+as
+(
+    SELECT
+        "Flight_Movement_SK",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Established on final'
+           THEN "Event_Timestamp" END) AS "Established on final",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Estimated landing time (ELDT)'
+           THEN "Data_Source" END) AS "ELDT_Data_Source",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Actual in-block time (AIBT)'
+           THEN "Data_Source" END) AS "AIBT_Data_Source",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Estimated off-block time (EOBT)'
+           THEN "Data_Source" END) AS "EOBT_Data_Source",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Estimated in-block time (EIBT)'
+           THEN "Data_Source" END) AS "EIBT_Data_Source",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Actual off-block time (AOBT)'
+           THEN "Data_Source" END) AS "AOBT_Data_Source",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Actual in-block time (AIBT)'
+           THEN "Event_Timestamp" END) AS "Actual in-block time (AIBT)",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Scheduled take off time (STOT)'
+           THEN "Event_Timestamp" END) AS "Scheduled take off time (STOT)",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Target off-block time (TOBT)'
+           THEN "Event_Timestamp" END) AS "Target off-block time (TOBT)",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Actual take-off time (ATOT)'
+           THEN "Event_Timestamp" END) AS "Actual take-off time (ATOT)",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Estimated off-block time (EOBT)'
+           THEN "Event_Timestamp" END) AS "Estimated off-block time (EOBT)",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Scheduled in-block time (SIBT)'
+           THEN "Event_Timestamp" END) AS "Scheduled in-block time (SIBT)",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Actual start up approval time (ASAT)'
+           THEN "Event_Timestamp" END) AS "Actual start up approval time (ASAT)",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Taxi clearance issuance time'
+           THEN "Event_Timestamp" END) AS "Taxi clearance issuance time",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Estimated landing time (ELDT)'
+           THEN "Event_Timestamp" END) AS "Estimated landing time (ELDT)",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Scheduled off-block time (SOBT)'
+           THEN "Event_Timestamp" END) AS "Scheduled off-block time (SOBT)",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Actual off-block time (AOBT)'
+           THEN "Event_Timestamp" END) AS "Actual off-block time (AOBT)",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Estimated take-off time (ETOT)'
+           THEN "Event_Timestamp" END) AS "Estimated take-off time (ETOT)",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Target Start up approval time (TSAT)'
+           THEN "Event_Timestamp" END) AS "Target Start up approval time (TSAT)",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Calculated take off time (CTOT)'
+           THEN "Event_Timestamp" END) AS "Calculated take off time (CTOT)",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Actual landing time (ALDT)'
+           THEN "Event_Timestamp" END) AS "Actual landing time (ALDT)",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Estimated Taxi end time'
+           THEN "Event_Timestamp" END) AS "Estimated Taxi end time",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Taxi clearance request time'
+           THEN "Event_Timestamp" END) AS "Taxi clearance request time",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Actual start up request time (ASRT)'
+           THEN "Event_Timestamp" END) AS "Actual start up request time (ASRT)",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Request to take off time (RTOT)'
+           THEN "Event_Timestamp" END) AS "Request to take off time (RTOT)",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Estimated in-block time (EIBT)' and "Event_Timestamp" is not null 
+           THEN "Event_Timestamp" END) AS "Estimated in-block time (EIBT)",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Runway exit time'
+           THEN "Event_Timestamp" END) AS "Runway exit time",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Taxi start time'
+           THEN "Event_Timestamp" END) AS "Taxi start time",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Taxi end time'
+           THEN "Event_Timestamp" END) AS "Taxi end time",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Runway entry time'
+           THEN "Event_Timestamp" END) AS "Runway entry time",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Estimated Taxi Out Time (EXOT)'
+           THEN "Event_Timestamp" END) AS "Estimated Taxi Out Time (EXOT)",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Actual Taxi Out Time (AXOT)'
+           THEN "Event_Timestamp" END) AS "Actual Taxi Out Time (AXOT)",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Estimated Taxi In Time (EXIT)'
+           THEN "Event_Timestamp" END) AS "Estimated Taxi In Time (EXIT)",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Actual Taxi In Time (AXIT)'
+           THEN "Event_Timestamp" END) AS "Actual Taxi In Time (AXIT)",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Actual ready to depart time (potential)'
+           THEN "Event_Timestamp" END) AS "Actual ready to depart time (potential)",
+        MAX(CASE WHEN TIMESTAMP_TYPE_DESC = 'Target take-off time (TTOT)'
+           THEN "Event_Timestamp" END) AS "Target take-off time (TTOT)"
+        --,"Load_Date"
+    FROM f_events
+    GROUP BY
+        "Flight_Movement_SK"
+        --,"Load_Date"
+), final_events
+As
+(
+    select FM."Airport"
+        , AL.IATA_CODE as "Airline IATA"
+        , AL.ICAO_CODE as "Airline ICAO"
+        , AL.AIRLINE_NAME as "Airline Name"
+        , FM."Flight_Number" as "Flight number"
+        , FM."Callsign" as "Flight Callsign"
+        , FM.urno as "URNO"
+        , FR.TTYP as flight_nature_code
+        , FR.TNAM as "Flight Nature"
+        , ST.SERVICE_TYPE_CODE as "Service Type Code"
+        , ST.SERVICE_TYPE as "Service Type"
+        , fm."Movement_Type" as "Movement Type"
+        , case when FM."Movement_Type" = 'D' then air.IATA_CODE else air2.iata_code end as "Origin/Destination IATA"
+        , case when FM."Movement_Type" = 'D' then air.icao_code else air2.icao_code end as "Origin/Destination ICAO"
+        , las_act3 as "Aircraft type - IATA"
+        , las_act5 as "Aircraft type - ICAO"
+        , las_regn As "Aircraft registration"
+        , case when FM."Movement_Type" = 'D' then gd.gate_code else null end as "Departure Gate"
+        , tr.terminal_code as "Terminal"
+        , tr.terminal_name
+        , std.stand_code as "Stand"
+        , con.concourse as "Concourse"
+        , rn.runway_name as "Runway"
+        , FM."Rotation_ID" as "Rotation Key"
+        , FM."Flight_Scheduled_Time"
+        , FM."Flight_Actual_Time"
+        , F."Established on final"
+        , F."Estimated landing time (ELDT)"
+        , F."ELDT_Data_Source"
+        , F."Actual landing time (ALDT)"
+        , F."Scheduled in-block time (SIBT)"
+        , F."Estimated in-block time (EIBT)"
+        , F."EIBT_Data_Source"
+        , F."Actual in-block time (AIBT)"
+        , F."AIBT_Data_Source"
+        , coalesce(F."Actual start up request time (ASRT)", fm.dans_asrt) as "Actual start up request time (ASRT)"
+        , F."Target Start up approval time (TSAT)"
+        , coalesce(F."Actual start up approval time (ASAT)", fm.dans_asat) as "Actual start up approval time (ASAT)"
+        , F."Scheduled off-block time (SOBT)"
+        , F."Estimated off-block time (EOBT)"
+        , F."EOBT_Data_Source"
+        , F."Target off-block time (TOBT)"
+        , F."Actual off-block time (AOBT)"
+        , F."AOBT_Data_Source"
+        , F."Calculated take off time (CTOT)"
+        , F."Request to take off time (RTOT)"
+        , F."Scheduled take off time (STOT)"
+        , F."Estimated take-off time (ETOT)"
+        , F."Target take-off time (TTOT)"
+        , F."Actual take-off time (ATOT)"
+        , od.operational_status_code as "Operational Status"
+        , FM."Runway_Exit_Location"
+        , FM."Runway_Entry_Location"
+        , FM."Runway_Exit_Time" as "Runway exit time"
+        , F."Taxi clearance request time"
+        , F."Taxi clearance issuance time"
+        , F."Taxi start time"
+        , F."Estimated Taxi end time"
+        , F."Taxi end time"
+        , FM."Runway_Entry_Time" as "Runway entry time"
+        , FM.Edge_Case_Ind as "Flag for edge case"
+        , FM."Estimated Taxi Out Time (EXOT)" as "Estimated Taxi Out Time (EXOT)"
+        , FM."Actual Taxi Out Time (AXOT)" as "Actual Taxi Out Time (AXOT)"
+        , FM."Estimated Taxi In Time (EXIT)" as"Estimated Taxi In Time (EXIT)"
+        , FM."Actual Taxi In Time (AXIT)" as "Actual Taxi In Time (AXIT)"
+        , fm.div_status as diverted_flag
+        , FM."Diversion_Status"
+        , FM."Diversion_Station"
+        , FM."Landing_Clearance_Issued"
+        , FM."Missed_Approach_Time"
+        , FM.WAKE_CATEGORY as "Wake Category"
+        , FM."Delay_Code" as "Delay Code"
+        , FM."Approach_Type"
+        , FM."Route"
+        , FM."Standard_Arrival_Route"
+        , F."Actual ready to depart time (potential)"
+        , case when od.operational_status_code = 'X' Then FM."Cancellation_Time" else null end as "Cancellation_Time"
+        , FM."Load_Date"
+    from DTP_DATAMART.FLIGHT.Flight_Movement_F FM left Join events_pvt F on FM."Flight_Movement_SK" = F."Flight_Movement_SK"
+    left join DTP_DATAMART.FLIGHT.AIRLINE_D AL on AL.DBT_SCD_ID = FM."Airline_SK" 
+    left join DTP_DATAMART.FLIGHT.SERVICE_TYPE_D ST on FM."Service_Type_SK" = ST.service_type_code
+    left join dtp_datamart.flight.L2_AIRPORT_D air on fm."Destination_SK" = air.dbt_scd_id
+    left join dtp_datamart.flight.L2_AIRPORT_D air2 on fm."Origin_SK" = air2.dbt_scd_id
+    left join dtp_datamart.flight.aircraft_d AR on FM."Aircraft_SK" = AR.DBT_SCD_ID
+    left join dtp_datamart.flight.aircraft_type_d ad on fm.aircaft_type_sk = ad.dbt_scd_id
+    left join dtp_datamart.flight.flight_natures_new_d fr on FM."Flight_Nature_SK" = fr.TTYP
+    left join dtp_datamart.flight.l4_gate_d gd on FM."Gate_SK" = gd.dbt_scd_id
+    left join dtp_datamart.flight.operational_status_d od on od.operational_status_sk = FM."Flight_Operational_Status_SK"
+    left join dtp_datamart.flight.l3_terminal_d tr on tr.dbt_scd_id = FM."Terminal_SK"
+    left join dtp_datamart.flight.l4_stand_d std on std.dbt_scd_id = FM."Stand_SK"
+    left join dtp_staging.odmp.concourse_to_gate_mapping con on std.stand_code = con.stand 
+    left join dtp_datamart.flight.l3_runway_d rn on rn.dbt_scd_id = FM."Runway_SK" 
+)
+select distinct F."Airport" as airport
+    , "Airline IATA" as airline_IATA
+    , "Airline ICAO" as airline_ICAO
+    , "Airline Name" as airline_name
+    , "Flight number" as flight_number
+    , "Flight Callsign" as flight_callsign
+    , F."URNO" as URNO
+    , flight_nature_code
+    , "Flight Nature" as flight_nature 
+    , "Service Type Code" as service_type_code
+    , "Service Type" as service_type
+    , "Movement Type" as flight_direction
+    , "Origin/Destination IATA" as flight_origin_destination_IATA
+    , "Origin/Destination ICAO" as flight_origin_destination_ICAO
+    , "Operational Status" as operational_status 
+    , m."Flight_Scheduled_Time" as flight_schedule_time_utc
+    , m."Flight_Actual_Time" as flight_actual_time_utc
+    , "Flag for edge case" as edge_case_flag
+    , "Aircraft type - IATA" as aircraft_type_IATA
+    , "Aircraft type - ICAO" as aircraft_type_ICAO
+    , "Aircraft registration" as aircraft_registration
+    , upper("Wake Category") as wake_category
+    , "Departure Gate" as departure_gate
+    , case when airport = 'DXB' then right("Terminal", 1) else terminal_name end as terminal
+    , "Stand" as stand
+    , "Concourse" as concourse
+    , "Runway" as runway
+    , "Rotation Key" as rotation_id
+    , F.diverted_flag
+    , F."Diversion_Status" as diversion_status
+    , F."Diversion_Station" as diversion_station
+    , "Delay Code" as delay_code
+    , coalesce(F."Established on final", m.established_on_final) as established_on_final_tmoa_utc
+    , F."Approach_Type" as approach_type
+    , F."Route" as route
+    , F."Standard_Arrival_Route" as standard_arrival_route_star_sid
+    , F."Landing_Clearance_Issued" as landing_clearance_issued_lacl_utc
+    , F."Missed_Approach_Time" as missed_approach_time_miss_utc
+    , coalesce(F."Estimated landing time (ELDT)", m.estimated_landing_time_eldt) as estimated_landing_time_eldt_utc
+    , case when F."Estimated landing time (ELDT)" is null and m.estimated_landing_time_eldt is not null then 'AFTTAB' else F."ELDT_Data_Source" end as source_for_eldt
+    , coalesce(F."Actual landing time (ALDT)", m.actual_landing_time_aldt) as actual_landing_time_aldt_utc
+    , F."Runway_Exit_Location" as runway_exit_location
+    , F."Runway exit time" as runway_exit_time_utc
+    , F."Estimated Taxi In Time (EXIT)" as estimated_taxi_in_time_exit
+    , F."Actual Taxi In Time (AXIT)" as actual_taxi_in_time_axit
+    , coalesce(F."Scheduled in-block time (SIBT)", m.scheduled_in_block_time_sibt) as scheduled_inblock_time_sibt_utc
+    , coalesce(F."Estimated in-block time (EIBT)", m.estimated_in_block_time_eibt) as estimated_inblock_time_eibt_utc
+    , case when F."Estimated in-block time (EIBT)" is null and m.estimated_in_block_time_eibt is not null then 'AFTTAB' else F."EIBT_Data_Source" end as source_for_eibt
+    , coalesce(F."Actual in-block time (AIBT)", m.actual_in_block_time_aibt) as actual_inblock_time_aibt_utc
+    , case when F."Actual in-block time (AIBT)" is null and m.actual_in_block_time_aibt is not null then 'AFTTAB' else F."AIBT_Data_Source" end as source_for_aibt
+    , F."Actual ready to depart time (potential)" as actual_ready_to_depart_time_ardt_utc
+    , F."Actual start up request time (ASRT)" as actual_start_up_request_time_asrt_utc
+    , F."Target Start up approval time (TSAT)" as target_start_up_approval_time_tsat_utc
+    , F."Actual start up approval time (ASAT)" as actual_start_up_approval_time_asat_utc
+    , coalesce(F."Scheduled off-block time (SOBT)", m.scheduled_off_block_time_sobt) as scheduled_offblock_time_sobt_utc
+    , coalesce(F."Estimated off-block time (EOBT)", m.estimated_off_block_time_eobt) as estimated_offblock_time_eobt_utc
+    , case when F."Estimated off-block time (EOBT)" is null and m.estimated_off_block_time_eobt is not null then 'AFTTAB' else F."EOBT_Data_Source" end as source_for_eobt
+    , coalesce(F."Target off-block time (TOBT)", m.target_off_block_time_tobt) as target_offblock_time_tobt_utc
+    , coalesce(F."Actual off-block time (AOBT)", m.actual_off_block_time_aobt) as actual_offblock_time_aobt_utc
+    , case when F."Actual off-block time (AOBT)" is null and m.actual_off_block_time_aobt is not null then 'AFTTAB' else F."AOBT_Data_Source" end as source_for_aobt
+    , F."Taxi clearance request time" as taxi_clearance_request_time_tacr_utc
+    , F."Taxi clearance issuance time" as taxi_clearance_issuance_time_taci_utc
+    , F."Taxi start time" as taxi_start_time_utci
+    , F."Estimated Taxi end time" as estimated_taxi_end_time_utc
+    , F."Taxi end time" as taxi_end_time_utc
+    , F."Estimated Taxi Out Time (EXOT)" as estimated_taxi_out_time_exot
+    , F."Actual Taxi Out Time (AXOT)" as actual_taxi_out_time_axot
+    , F."Runway_Entry_Location" as runway_entry_location
+    , F."Runway entry time" as runway_entry_time_utc
+    , F."Calculated take off time (CTOT)" as calculated_take_off_time_ctot_utc
+    , F."Request to take off time (RTOT)" as request_to_take_off_time_rtot_utc
+    , F."Scheduled take off time (STOT)" as scheduled_take_off_time_stot_utc
+    , F."Estimated take-off time (ETOT)" as estimated_take_off_time_etot_utc
+    , F."Target take-off time (TTOT)" as target_take_off_time_ttot_utc
+    , F."Actual take-off time (ATOT)" as actual_take_off_time_atot_utc
+    , cast(F."Cancellation_Time" as TIMESTAMP_NTZ) as time_of_cancellation_utc
+    , cast(F."Load_Date" as TIMESTAMP_NTZ) as load_date
+from final_events f join dtp_datamart.flight.flight_movement_f m
+on f."Airport" = m."Airport" and F."URNO" = m.urno
+where "Operational Status" <> 'S' 
+    and NOT(
+        "Operational Status" ='O'  
+        and cast(F."Flight_Scheduled_Time" as date) > cast(current_date as date) -1
+        and cast(F."Flight_Scheduled_Time" as date) < cast(current_date as date) + 4
+        and cast(F."Flight_Actual_Time" as date) > cast(current_date as date) -1
+        and cast(F."Flight_Actual_Time" as date) < cast(current_date as date) + 4
+        and F."Actual in-block time (AIBT)" is null
+        and F."Actual off-block time (AOBT)" is null)
+    and NOT(
+        "Operational Status" ='T'  
+        and cast(F."Flight_Actual_Time" as date) is null)

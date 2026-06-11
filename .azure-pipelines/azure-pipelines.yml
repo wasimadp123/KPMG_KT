@@ -1,0 +1,117 @@
+# DTP dbt Deployment Pipeline
+# Implements new CI/CD process with environment-specific workflows:
+# - DEV: Deploy -> Run Schema Change DDLs -> Run Airflow DAG -> Merge to test_dbt
+# - TEST: Run regression tests -> Merge to uat_dbt (if successful)
+# - UAT: Deploy -> Run Schema Change DDLs -> Run Airflow DAG
+# - PROD: Deploy -> Run Schema Change DDLs -> Run Airflow DAG
+
+trigger: # Trigger when PRs are merged to these branches (i.e. a commit)
+- dev_dbt
+- test_dbt
+- uat_dbt
+- prod_dbt
+
+pr: none  # Disable triggering on opening a PR (we only want to deploy AFTER merge/PR approval i.e. a commit)
+
+jobs:
+# DEV Environment Job (deploy -> run Airflow DAG -> merge to test_dbt)
+- job: deploy_dev
+  timeoutInMinutes: 600  # 10 hours
+  condition: eq(variables['Build.SourceBranch'], 'refs/heads/dev_dbt')
+  pool:
+    name: DTP-BT-SelfHosted-Pool
+    demands:
+    - Agent.Name -equals agent-dev-01
+  steps:
+  - template: templates/dev-deployment-script.yml
+    parameters:
+      environment: 'dev'
+      branchName: 'dev_dbt'
+      repoPath: '/home/aafadmin/dbt_repo_branches/dev_dbt/DTP'
+      deploymentPath: '/home/aafadmin/dbt_snowflake/dtp_dev'
+      dbtSourcePath: '/home/aafadmin/dbt_repo_branches/dev_dbt/DTP/dtp_core/dbt'
+      testRepoPath: '/home/aafadmin/dbt_repo_branches/test_dbt/DTP'
+      airflowDAGName: 'dbt_dev_data_refresh'
+      # airflowDAGName: 'dummy_dag'
+      targetBranch: 'test_dbt'
+      airflowTimeoutMinutes: 300 # 5 hours
+      skipAirflow: true
+      snowflakeConfigPath: 'dtp_core/dbt/schema_change_ddls/snowflake_config.json'
+      backupConfigPath: 'rollback/backup_config.json'
+      backupArchiveDb: 'ARCHIVE'
+      backupArchiveSchema: 'ROLLBACK_BACKUPS'
+
+# TEST Environment Job (run regression tests -> merge to uat_dbt if successful)
+- job: deploy_test
+  timeoutInMinutes: 600  # 10 hours
+  condition: eq(variables['Build.SourceBranch'], 'refs/heads/test_dbt')
+  pool:
+    name: DTP-BT-SelfHosted-Pool
+    demands:
+    - Agent.Name -equals agent-dev-01
+  steps:
+  - template: templates/test-deployment-script.yml
+    parameters:
+      environment: 'test'
+      branchName: 'test_dbt'
+      repoPath: '/home/aafadmin/dbt_repo_branches/test_dbt/DTP'
+      regressionTestsPath: '/home/aafadmin/dbt_repo_branches/test_dbt/DTP/dtp_core/dbt/regression_tests'
+      uatRepoPath: '/home/aafadmin/dbt_repo_branches/uat_dbt/DTP'
+      dbtProfilesPath: '/root/.dbt/profiles.yml'
+      dbtProfileName: 'dtp_dev'
+      dbtTarget: 'dev'
+      targetBranch: 'uat_dbt'
+      snowflakeConfigPath: 'dtp_core/dbt/schema_change_ddls/snowflake_config.json'
+      backupConfigPath: 'rollback/backup_config.json'
+      backupArchiveDb: 'ARCHIVE'
+      backupArchiveSchema: 'ROLLBACK_BACKUPS'
+
+# UAT Environment Job (deploy -> run Airflow DAG)
+- job: deploy_uat
+  timeoutInMinutes: 600  # 10 hours
+  condition: eq(variables['Build.SourceBranch'], 'refs/heads/uat_dbt')
+  pool:
+    name: DTP-BT-SelfHosted-Pool
+    demands:
+    - Agent.Name -equals agent-uat-01
+  steps:
+  - template: templates/uat-deployment-script.yml
+    parameters:
+      environment: 'uat'
+      branchName: 'uat_dbt'
+      repoPath: '/dbt_repo_branches/uat_dbt/DTP'
+      deploymentPath: '/dbt/dbtprojects/dtp_uat'
+      dbtSourcePath: '/dbt_repo_branches/uat_dbt/DTP/dtp_core/dbt'
+      airflowDAGName: 'dbt_uat_data_refresh'
+      # airflowDAGName: 'dummy_dag'
+      airflowTimeoutMinutes: 300 # 5 hours
+      skipAirflow: true
+      snowflakeConfigPath: 'dtp_core/dbt/schema_change_ddls/snowflake_config.json'
+      backupConfigPath: 'rollback/backup_config.json'
+      backupArchiveDb: 'ARCHIVE'
+      backupArchiveSchema: 'ROLLBACK_BACKUPS'
+
+# PROD Environment Job (deploy -> run Airflow DAG)
+- job: deploy_prod
+  timeoutInMinutes: 600  # 10 hours
+  condition: eq(variables['Build.SourceBranch'], 'refs/heads/prod_dbt')
+  pool:
+    name: DTP-BT-SelfHosted-Pool
+    demands:
+    - Agent.Name -equals agent-prod-01
+  steps:
+  - template: templates/prod-deployment-script.yml
+    parameters:
+      environment: 'prod'
+      branchName: 'prod_dbt'
+      repoPath: '/dbt_repo_branches/prod_dbt'
+      deploymentPath: '/dbt/dbtprojects/dtp'
+      dbtSourcePath: '/dbt_repo_branches/prod_dbt/dtp_core/dbt'
+      airflowDAGName: 'dbt_prod_data_refresh'
+      # airflowDAGName: 'dummy_dag'
+      airflowTimeoutMinutes: 300 # 5 hours
+      skipAirflow: true
+      snowflakeConfigPath: 'dtp_core/dbt/schema_change_ddls/snowflake_config.json'
+      backupConfigPath: 'rollback/backup_config.json'
+      backupArchiveDb: 'ARCHIVE'
+      backupArchiveSchema: 'ROLLBACK_BACKUPS'

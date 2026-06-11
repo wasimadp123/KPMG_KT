@@ -1,0 +1,327 @@
+version: 2
+
+sources:
+  - name: ODMP_DXB_DBO
+    database: "{{ var('dtp_staging_or_share_database') }}"
+    schema: ODMP_DXB_DBO
+    tables:
+      - name: MDM_AIRLINES
+        description: "Staging table for airline master data."
+      - name: MDM_AIRCRAFTS
+        description: "Master data for aircrafts"
+      - name: MDM_AIRCRAFT_TYPES
+        description: "Master data for aircraft types"
+      - name: MDM_AIRPORTS
+        description: "Master data for airports"
+      - name: MDM_FLIGHT_NATURES
+        description: "Master data for flight natures"
+      - name: MDM_SERVICE_TYPES
+        description: "Master data for service types"
+      - name: MDM_TERMINALS
+        description: "Master data for terminals"
+      - name: MDM_RUNWAYS
+        description: "Master data for runways"
+      - name: MDM_PARKING_STANDS
+        description: "Master data for stands"
+      - name: MDM_GATES
+        description: "Master data for gates"
+      - name: MDM_BELTS
+        description: "Master data for belts"
+      - name: CNXTAB
+        description: "CNXTAB for DXB"
+      - name: SCHEDULES
+        description: "SCHEDULES Table for ACL"
+
+  - name: ODMP_DXB_CDC_DBO
+    database: "{{ var('dtp_staging_or_share_database') }}"
+    schema: ODMP_DXB_CDC_DBO
+    tables:
+      - name: AFTTAB
+        description: "AFTTAB for DXB"
+      - name: EFPTAB
+        description: "EFPTAB for DXB"
+      - name: LOATAB
+        description: "LOATAB for DXB"
+
+  - name: ODMP_DWC_DBO
+    database: "{{ var('dtp_staging_or_share_database') }}"
+    schema: ODMP_DWC_DBO
+    tables:
+      - name: ALTTAB
+        description: "Staging table for airline master data."
+      - name: ACRTAB
+        description: "Master data for aircrafts"
+      - name: ACTTAB
+        description: "Master data for aircraft types"
+      - name: APTTAB
+        description: "Master data for airports"
+      - name: NATTAB
+        description: "Master data for flight natures"
+      - name: STYTAB
+        description: "Master data for service types"
+      - name: AFTTAB
+        description: "AFTTAB for DWC"
+      - name: EFPTAB
+        description: "EFPTAB for DWC"
+      - name: LOATAB
+        description: "LOATAB for DWC"
+      - name: RWYTAB
+        description: "Master data for runways"
+      # - name: MDM_TERMINALS
+      #   description: "Master data for terminals"
+      - name: PSTTAB
+        description: "Master data for stands"
+      - name: GATTAB
+        description: "Master data for gates"
+      - name: BLTTAB
+        description: "Master data for belts"
+      - name: SCHEDULES
+        description: "SCHEDULES Table for ACL (DWC)"
+
+  - name: ODMP_H00TAB_DXB_API
+    database: "{{ var('dtp_staging_or_share_database') }}"
+    schema: ODMP_H00TAB_DXB_API
+    tables:
+      - name: H_00_TAB
+        description: "H_00_TAB for DXB"
+
+  - name: ODMP_H00TAB_DWC_API
+    database: "{{ var('dtp_staging_or_share_database') }}"
+    schema: ODMP_H00TAB_DWC_API
+    tables:
+      - name: H_00_TAB
+        description: "H_00_TAB for DWC"
+
+  - name: CAPA
+    database: "{{ var('dtp_staging_or_share_database') }}"
+    schema: CAPA
+    tables:
+      - name: CAPA_SEAT_LOOKUP
+        description: "CAPA seat capacity lookup table"
+
+  - name: ODMP
+    database: DTP_STAGING
+    schema: ODMP
+    tables:
+      - name: CONCOURSE_TO_GATE_MAPPING
+        description: "Mapping of concourses to gates"
+      - name: DANS_SET
+        description: "DANS set data"
+      - name: FZ_FLIGHT_PAX_DATA
+        description: "FZ flight passenger data"
+      - name: EK_FLIGHT_PAX_DATA
+        description: "EK flight passenger data"
+      - name: CHECK_IN_MODE_D
+        description: "Mapping of checkin mode"
+      - name: FZDCS_WORKSTATION_AREA_D
+        description: "Mapping of workstation areas"
+      - name: TRAVEL_CLASS_D
+        description: "Mapping of travel class"
+
+  - name: DTP_DATAMART_FLIGHT
+    database: DTP_DATAMART
+    schema: FLIGHT
+    tables:
+      - name: OPERATIONAL_STATUS_D
+        description: "Operational status dimension table"
+      - name: FLIGHT_NATURES_NEW_D
+        description: "Flight natures dimension table"
+      - name: EVENTS_TIMESTAMPS_MAPPING_D
+        description: "Events timestamps mapping dimension table"
+      - name: AIRCRAFT_TYPE_D
+        description: "AIRCRAFT TYPE dimension table"
+      - name: AIRLINE_D
+        description: "AIRLINE dimension table"
+      - name: L2_AIRPORT_D 
+        description: "L2 AIRPORT dimension table"
+      - name: SERVICE_TYPE_D
+        description: "L2 AIRPORT dimension table"
+
+  
+  - name: XOVIS_LOOKUPS
+    database: DTP_STAGING
+    schema: XOVIS_LOOKUPS
+    tables:
+      - name: AREA_LOOKUP_DESK
+        description: "desk area mapping lookup table"
+      - name: AREA_LOOKUP_QUEUE
+        description: "queue area mapping lookup table"
+      - name: LOS_THRESHOLD_LOOKUP_SECONDS
+        description: "los threshold lookup table in seconds"
+      - name: AREA_PROCESS_LOS_MAPPING 
+        description: "key pair between LOS_Mapping lookup and area_mapping lookup"
+
+  - name: XOVIS
+    database: DTP_DATAMART
+    schema: XOVIS
+    tables:
+      - name: AREA_QUEUE_D
+        description: "queue area mapping dimension"
+      - name: LOS_THRESHOLD_D
+        description: "queue los threshold dimension"
+      - name: LOS_AREA_PAIR_D
+        description: "key pair between LOS_Mapping lookup and area_mapping lookup dimension"
+      - name: XOVIS_QUEUE_F
+        description: "queue fact"
+      - name: AREA_DESK_D
+        description: "desk fact"
+      - name: XOVIS_DESK_F
+        description: "desk area mapping dimension"
+  
+  - name: XOVIS_DWTRANS_QUEUE
+    database: "{{ var('dtp_staging_or_share_database') }}"
+    schema: XOVIS_DWTRANS_QUEUE
+    tables:
+      - name: QINTAB_PIVOTED_QUEUE
+        description: "XOVIS QUEUE DATA"
+  
+  - name: ACL_SEASONAL_SCHEDULES_DBO
+    database: "{{ var('dtp_staging_or_share_database') }}"
+    schema: ACL_SEASONAL_SCHEDULES_DBO
+    tables:
+      - name: ACL_SEASONAL_SCHEDULES
+        description: "DATA PLAYGROUND FOR ACL"
+  
+  - name: ACL_LOOKUPS
+    database: DTP_STAGING
+    schema: ACL_LOOKUPS
+    tables:
+      - name: IATA_NATURE_CODE
+        description: "IATA_NATURE_CODE DATA"
+  
+  - name: XOVIS_DWTRANS_DESK
+    database: "{{ var('dtp_staging_or_share_database') }}"
+    schema: XOVIS_DWTRANS_DESK
+    tables:
+      - name: QINTAB_PIVOTED_DESK
+        description: "XOVIS QUEUE DATA"
+  
+
+  - name: DTP_DATAMART_UNIFIEDCHECKIN
+    database: DTP_DATAMART
+    schema: UNIFIEDCHECKIN
+    tables:
+      - name: FZDCS_WORKSTATION_AREA_D
+        description: "Work Station Area dimension table"
+      - name: CHECK_IN_MODE_D
+        description: "Check In Mode dimension table"
+      - name: TRAVEL_CLASS_D
+        description: "Travel Class dimension table"
+
+  - name: FZDCS_DAILY_EMAIL
+    database: "{{ var('dtp_staging_or_share_database') }}"
+    schema: FZDCS_DAILY_EMAIL_DATETIME
+    tables:
+      - name: FZDCS
+        description: "Raw data of fzdcs"   
+  
+  - name: LOGS
+    database: "{{ var('dtp_staging_or_share_database') }}"
+    schema: LOGS
+    tables:
+      - name: AFTTAB_SEASONS_SNAPSHOTS_DXB
+        description: "AFTTAB(DXB data) for ACL" 
+      - name: AFTTAB_SEASONS_SNAPSHOTS_DWC
+        description: "AFTTAB(DWC data) for ACL" 
+
+  - name: EX_ODMP_2__EKDATAUSER
+    database: "{{ var('dtp_staging_or_share_database') }}"
+    schema: EX_ODMP_2__EKDATAUSER
+    tables:
+      - name: DCSPAXTAB
+        description: "Raw data of ekmacs"
+
+  - name: EX_ODMP_ARCHIVE_EKDATAUSER
+    database: "{{ var('dtp_staging_or_share_database') }}"
+    schema: EX_ODMP_ARCHIVE_EKDATAUSER
+    tables:
+      - name: DCSPAXTAB_ARCH
+        description: "Raw data of ekmacs"
+  
+  - name: ACL
+    database: DTP_DATAMART
+    schema: ACL
+    tables:
+      - name: ACL_DXB_F
+        description: "ACL  FACT TABLE FOR DXB"
+      - name: SEASON_D
+        description: "Season dimension for ACL"
+      - name: ACL_DWC_F
+        description: "ACL  FACT TABLE FOR DWC"
+
+  - name: ACL_SEMANTIC
+    database: DTP_SEMANTIC
+    schema: ACL
+    tables:
+      - name: ACL_FLIGHT_SCHEDULE_UTC_T
+        description: "ACL SEMANTIC TABLE FOR DXB"
+
+  - name: STAGING_TRAFFIC
+    database: "{{ var('dtp_staging_or_share_database') }}"
+    schema: TRAFFIC
+    tables:
+      - name: AIRPORT_LOOKUP
+        description: "Lookup table for Aiport"
+      - name: AIRPORT_LOOKUP_WITH_COMPLEX_DESTINATIONS
+        description: "Lookup table for Aiport and Complex Destination" 
+  
+  - name: XOVIS_SEMANTIC
+    database: DTP_SEMANTIC
+    schema: XOVIS
+    tables:
+      - name: XOVIS_QUEUE_T
+        description: "XOVIS QUEUE DATA"
+      - name: XOVIS_DESK_T
+        description: "XOVIS DESK DATA"
+
+  - name: CORPORATE_KPI_DEFINITION
+    database: "{{ var('dtp_staging_or_share_database') }}"
+    schema: CORPORATE_KPI_DEFINITION
+    tables:
+      - name: KPI_CATALOG
+        description: "KPI catalog definition table containing KPI metadata and definitions"
+
+  - name: DTP_DATAMART_CORPORATE_KPI
+    database: DTP_DATAMART
+    schema: CORPORATE_KPI
+    tables:
+      - name: KPI_REPOSITORY_F
+        description: "Corporate KPI repository table with historical comparative data and time series calculations"  
+      - name: KPI_TYPES_D
+        description: "Corporate KPI type categorisation"    
+
+  - name: PASSENGER_DEMAND_FORECAST
+    database: "{{ var('dtp_staging_or_share_database') }}"
+    schema: TRAFFIC
+    tables:
+      - name: DEMANDFORECASTBYWEEK
+        description: "Demand forecast by week" 
+
+  - name: PASSENGER_DEMAND_FORECAST_INCREMENTAL
+    database: "{{ var('dtp_staging_or_share_database') }}"
+    schema: TRAFFIC_INCREMENTAL
+    tables:
+      - name: DXB_T_1_5_MIN_DEMAND
+        description: " T1 Demand forecast by week"     
+      - name: DXB_T_2_5_MIN_DEMAND
+        description: " T2 Demand forecast by week" 
+      - name: DXB_T_3_5_MIN_DEMAND
+        description: " T3 Demand forecast by week"   
+    
+  - name: DESK_SUPPLY_PLAN
+    database: "{{ var('dtp_staging_or_share_database') }}"
+    schema: PASSENGER_FLOW
+    tables:
+      - name: SUPPY_PLANS
+        description: "desk SUPPLY PLANS incremental" 
+      - name: SUPPY_PLANS_HISTORICAL_V_1
+        description: "desk SUPPLY PLANS historic"
+
+  - name: DTP_SEMANTIC_FLIGHT_LOAD
+    database: DTP_SEMANTIC
+    schema: FLIGHT_LOAD
+    tables:
+      - name: FLIGHT_LOAD_SNAPSHOT
+        description: "Point-in-time copy of flight load (semantic); used for monthly passenger KPIs"
+      - name: FLIGHT_LOAD_V
+        description: "Semantic flight load view (DTP_SEMANTIC.FLIGHT_LOAD.FLIGHT_LOAD_V); DDL in schema_change_ddls/026_flight_load_view.sql"

@@ -1,0 +1,23 @@
+{
+  "tests": [
+    {
+      "name": "example_zero_rows_test",
+      "sql_file": "queries/example_zero_rows_test.sql",
+      "success_criteria": "zero_rows",
+      "description": "Example test that should return 0 rows to pass",
+      "database_name": "DTP_SEMANTIC",
+      "schema_name": "FLIGHT_LOAD", 
+      "table_name": "FLIGHT_LOAD_T"
+    },
+    {
+      "name": "example_specific_value_test", 
+      "sql_file": "queries/example_specific_value_test.sql",
+      "success_criteria": "specific_value",
+      "expected_value": 0,
+      "description": "Example test that should return a specific value",
+      "database_name": "DTP_SEMANTIC",
+      "schema_name": "FLIGHT_LOAD", 
+      "table_name": "FLIGHT_LOAD_T"
+    }
+  ]
+}

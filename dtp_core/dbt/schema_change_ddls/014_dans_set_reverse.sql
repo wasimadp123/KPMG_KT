@@ -1,0 +1,1 @@
+drop view if exists DTP_STAGING.ODMP.DANS_SET;

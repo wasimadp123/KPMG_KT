@@ -1,0 +1,120 @@
+profile_jawad:
+  outputs:
+    prod:
+      account: DUBAIAIRPORTS-DLHPROD
+      authenticator: externalbrowser
+      database: DTP_DATAMART
+      role: ACCOUNTADMIN
+      schema: FLIGHT
+      threads: 1
+      type: snowflake
+      user: JAWAD.ZAABALAWI@DUBAIAIRPORTS.AE
+      warehouse: VW_DTP_CORE
+      client_session_keep_alive: true  # to prevent timeouts
+    uat:
+      account: DUBAIAIRPORTS-DLHTEST
+      authenticator: externalbrowser
+      database: DTP_DATAMART
+      role: ACCOUNTADMIN
+      schema: FLIGHT
+      threads: 1
+      type: snowflake
+      user: JAWAD.ZAABALAWI@DUBAIAIRPORTS.AE
+      warehouse: VW_DTP_CORE
+      client_session_keep_alive: true  # to prevent timeouts
+    dev:
+      account: DUBAIAIRPORTS-DLHDEV
+      authenticator: snowflake # for username and pass auth
+
+      database: DTP_DATAMART
+      
+      role: ACCOUNTADMIN
+      
+      schema: FLIGHT
+      
+      threads: 1
+      type: snowflake
+      user: TESTUSER
+      password: Test@123456789
+      warehouse: VW_DTP_CORE
+      client_session_keep_alive: true  # to prevent timeouts
+  target: dev
+
+
+profile_maki:
+  outputs:
+    prod:
+      account: DUBAIAIRPORTS-DLHPROD
+      authenticator: externalbrowser
+      database: DTP_DATAMART
+      role: ACCOUNTADMIN
+      schema: FLIGHT
+      threads: 1
+      type: snowflake
+      user: MOHAMED.ELMAKI@DUBAIAIRPORTS.AE
+      warehouse: VW_DTP_CORE
+      client_session_keep_alive: true  # to prevent timeouts
+    uat:
+      account: DUBAIAIRPORTS-DLHTEST
+      authenticator: externalbrowser
+      database: DTP_DATAMART
+      role: ACCOUNTADMIN
+      schema: FLIGHT
+      threads: 1
+      type: snowflake
+      user: MOHAMED.ELMAKI@DUBAIAIRPORTS.AE
+      warehouse: VW_DTP_CORE
+      client_session_keep_alive: true  # to prevent timeouts
+    dev:
+      account: DUBAIAIRPORTS-DLHDEV
+      authenticator: snowflake # for username and pass auth
+
+      database: DTP_DATAMART
+      
+      role: ACCOUNTADMIN
+      
+      schema: FLIGHT
+      
+      threads: 1
+      type: snowflake
+      user: TESTUSER2
+      password: Test2@123456789
+      warehouse: VW_DTP_CORE
+      client_session_keep_alive: true  # to prevent timeouts
+  target: dev
+
+my_dbt_project:
+  outputs:
+    dev:
+      type: snowflake
+      account: DUBAIAIRPORTS-DLHDEV
+
+      # Key-pair authentication
+      
+      user: TESTUSER7
+      private_key_path: "C:/Users/hmu20/.dbt/rsa_key.p8"
+      private_key_passphrase: "passpass"
+
+      role: ACCOUNTADMIN
+      database: DTP_STAGING
+      warehouse: VW_DTP_CORE
+      schema: TEST
+      threads: 1
+  target: dev
+
+profile_ali_wasim:
+  target: dev
+  outputs:
+    dev:
+      type: snowflake
+      account: DUBAIAIRPORTS-DLHDEV
+      user: TESTUSER10
+      role: ACCOUNTADMIN
+      database: DTP_DATAMART
+      warehouse: VW_DTP_CORE
+      schema: CHECKIN_PERFORMANCE
+      threads: 1
+
+      # Key-pair authentication
+      private_key_path: "C:/Users/data-/.ssh/snowflake_key.p8"
+      private_key_passphrase: "{{ env_var('DBT_SNOWFLAKE_PASSPHRASE') }}"

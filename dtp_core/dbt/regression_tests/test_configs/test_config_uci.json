@@ -1,0 +1,67 @@
+{
+  "tests": [
+    {
+      "name": "duplicate_pk_uci_f",
+      "sql_file": "queries/uci/duplicate_pk_uci_f.sql",
+      "success_criteria": "zero_rows",
+      "description": "Duplicate primary key test that should return 0 rows to pass",
+      "database_name": "DTP_DATAMART",
+      "schema_name": "UNIFIEDCHECKIN", 
+      "table_name": "unified_check_in_f"
+    },
+    {
+      "name": "invalid_check_in_method_uci_f",
+      "sql_file": "queries/uci/invalid_check_in_method_uci_f.sql",
+      "success_criteria": "zero_rows",
+      "description": "Invalid Check in method test that should return 0 rows to pass",
+      "database_name": "DTP_DATAMART",
+      "schema_name": "UNIFIEDCHECKIN", 
+      "table_name": "unified_check_in_f"
+    },
+    {
+      "name": "invalid_journey_type_uci_f",
+      "sql_file": "queries/uci/invalid_journey_type_uci_f.sql",
+      "success_criteria": "zero_rows",
+      "description": "Invalid journey type test that should return 0 rows to pass",
+      "database_name": "DTP_DATAMART",
+      "schema_name": "UNIFIEDCHECKIN", 
+      "table_name": "unified_check_in_f"
+    },
+    {
+      "name": "invalid_work_station_uci_f",
+      "sql_file": "queries/uci/invalid_work_station_uci_f.sql",
+      "success_criteria": "zero_rows",
+      "description": "Invalid Work Station test that should return 0 rows to pass",
+      "database_name": "DTP_DATAMART",
+      "schema_name": "UNIFIEDCHECKIN", 
+      "table_name": "unified_check_in_f"
+    },
+    {
+      "name": "null_flight_number_uci_f",
+      "sql_file": "queries/uci/null_flight_number_uci_f.sql",
+      "success_criteria": "zero_rows",
+      "description": "Null Flight numnber test that should return 0 rows to pass",
+      "database_name": "DTP_DATAMART",
+      "schema_name": "UNIFIEDCHECKIN", 
+      "table_name": "unified_check_in_f"
+    },
+    {
+      "name": "null_pax_id_uci_f",
+      "sql_file": "queries/uci/null_pax_id_uci_f.sql",
+      "success_criteria": "zero_rows",
+      "description": "Null pax id test that should return 0 rows to pass",
+      "database_name": "DTP_DATAMART",
+      "schema_name": "UNIFIEDCHECKIN", 
+      "table_name": "unified_check_in_f"
+    },
+    {
+      "name": "null_scheduled_flight_time_uci_f",
+      "sql_file": "queries/uci/null_scheduled_flight_time_uci_f.sql",
+      "success_criteria": "zero_rows",
+      "description": "Null scheduled time test that should return 0 rows to pass",
+      "database_name": "DTP_DATAMART",
+      "schema_name": "UNIFIEDCHECKIN", 
+      "table_name": "unified_check_in_f"
+    }
+  ]
+}

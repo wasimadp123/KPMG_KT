@@ -1,0 +1,34 @@
+CREATE SECURITY INTEGRATION OKTAINTEGRATION
+TYPE = SAML2
+ENABLED = TRUE
+SAML2_ISSUER = 'http://www.okta.com/exk29a5ggmcMrTN1a0h8'
+SAML2_SSO_URL = 'https://dubaiairport.oktapreview.com/app/snowflake/exk29a5ggmcMrTN1a0h8/sso/saml'
+SAML2_PROVIDER = 'OKTA'
+SAML2_X509_CERT='MIIDqDCCApCgAwIBAgIGAZNDZ58RMA0GCSqGSIb3DQEBCwUAMIGUMQswCQYDVQQGEwJVUzETMBEG A1UECAwKQ2FsaWZvcm5pYTEWMBQGA1UEBwwNU2FuIEZyYW5jaXNjbzENMAsGA1UECgwET2t0YTEU MBIGA1UECwwLU1NPUHJvdmlkZXIxFTATBgNVBAMMDGR1YmFpYWlycG9ydDEcMBoGCSqGSIb3DQEJ ARYNaW5mb0Bva3RhLmNvbTAeFw0yNDExMTkwNzUwMjRaFw0zNDExMTkwNzUxMjRaMIGUMQswCQYD VQQGEwJVUzETMBEGA1UECAwKQ2FsaWZvcm5pYTEWMBQGA1UEBwwNU2FuIEZyYW5jaXNjbzENMAsG A1UECgwET2t0YTEUMBIGA1UECwwLU1NPUHJvdmlkZXIxFTATBgNVBAMMDGR1YmFpYWlycG9ydDEc MBoGCSqGSIb3DQEJARYNaW5mb0Bva3RhLmNvbTCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoC ggEBAKy6b/efbOG5K1JtWLSf8hSbKrPGjrh+KaR9XSiyu3qVxFuud4JAHidqi6AA38t/TLAmKuCR g7D8mCmIcFi79Ts/5iVbsD+1kuY0rDj3rbmAqbFjKTw0CNisJAcH4y3q4tWe/yKH4p6OM+BbvRGV gyE1ZdGYsOMJK+jGAPZRcDrSdhhOZNYxJNqcg53OaL8XA9y2jaa0sPMJGBn9roTZy7yF71jBLKzd jrvzunUJsPszIErrfLExvcU3p/nzlTmCY/9nVN9UUY1IGMjb4516UH4c8Svpj986JAhSKzq4ZIqc KovodIgDmW3Fw51+8alsxWvaR15UYcUt3MrNurFyiuMCAwEAATANBgkqhkiG9w0BAQsFAAOCAQEA Gjlq6MBogu99dgR9XwIltPVXgEgxXzbDwlskYq53iDYFR5exTM0eZfceuJMaRgEctBST43dHcITl eWOmbyeO9cdbKJrgF7R38mE80yb54XhnhX60BNHVZe0JosC6saaRFsMT2VZgGYsrM2aTAkI0X7lu zNV+M6/OQV+Ot+MSn1bsqR5UcQNqTAWJTym37zpkjztKt8zeZtC9aHhvFq6xKLL0TG+Cl1u7Rcad n4cLjcycpNJbS0+bzJQDtLvIj5GGF1Y82IOqm17T050K9hw0n1EZ4teblG1bBQ2SqZvgAZApa5tO X+YoQE+Nx9SjNHSPasaYC0w2Lq9x2NRR/bL2VQ=='
+SAML2_SP_INITIATED_LOGIN_PAGE_LABEL = 'OKTA SSO'
+SAML2_ENABLE_SP_INITIATED = TRUE
+SAML2_SNOWFLAKE_ACS_URL = 'https://dubaiairports-dlhdev.snowflakecomputing.com/fed/login'
+SAML2_SNOWFLAKE_ISSUER_URL = 'https://dubaiairports-dlhdev.snowflakecomputing.com';
+
+DESC SECURITY INTEGRATION OKTAINTEGRATION;
+
+ALTER SECURITY INTEGRATION OKTAINTEGRATION SET
+SAML2_POST_LOGOUT_REDIRECT_URL = 'https://dubaiairport.oktapreview.com/';
+
+show users;
+
+use role accountadmin;
+create role if not exists okta_provisioner;
+grant create user on account to role okta_provisioner;
+grant create role on account to role okta_provisioner;
+grant role okta_provisioner to role accountadmin;
+
+create or replace security integration okta_provisioning
+    type = scim
+    scim_client = 'okta'
+    run_as_role = 'OKTA_PROVISIONER';
+
+select system$generate_scim_access_token('OKTA_PROVISIONING');
+
+-- Generated on Apr 16, 2025 (valid for 6 months)
+-- ver:2-hint:1999212593-did:2016-ETMsDgAAAZY+LycTABRBRVMvQ0JDL1BLQ1M1UGFkZGluZwEAABAAEBk6NSXF4yUsPdsVtla7yyAAAACw/DqidaBQl93/f5KzDgv9h2WcApHorsQmDHzhObrkW6PGiGlOFYiOdRwRH0TSSafGfBd91tM5biT5RKXCRJBDR/eK10OtA4wp82gLdT9Nzuph7ab9hpqvXQvfih5hesdXn06EccgUh3pBKl0cB4UXbDWn520rwOQ5AsykW0IG1LNkRqB393mxN/9hUwO/yi9fjoHz7YyTMEnvWsuUeZgErDSuIE7ZffRRRgGpMfYB/YsAFNqT8MXiOAWkAvxeyFzOwAeTU5NY

@@ -1,0 +1,1 @@
+select date_time,area_name_xovis,desk_name,count(*) from DTP_DATAMART.XOVIS.XOVIS_DESK_F group by 1,2,3 having count(*) > 1;

@@ -1,0 +1,10 @@
+ALTER NETWORK POLICY DA_CORP_NETWORK_POLICY
+SET ALLOWED_IP_LIST = ('147.161.160.0/23', --da
+'87.58.66.0/23', --da
+'195.229.201.0/24', --da
+'83.111.219.2/28', --da
+'83.111.221.128/29', --da
+'40.172.211.151', -- dqlabs
+'20.233.73.80/29', --fivetran
+'20.233.242.40' --atlan
+);

@@ -1,0 +1,187 @@
+Reference Data Manager - Administrator Guide
+
+1. Overview
+   The Reference Data Manager is a Streamlit application running on Snowflake that allows users to download, edit (via Excel), and update reference tables. It includes:
+   - Row-level latest-version protection (via `ROW_VERSION`) to prevent stale overwrite.
+   - Audit logging (tracking column-level changes in a `_AUDIT_LOG` table).
+   - Row-level tracking (via persistent `ROW_ID` in a `_STATE` sidecar table).
+   - Role-based access control (RBAC) via a privileges table.
+   - Optional, table-specific validation rules applied during upload.
+
+2. Access Management (Privileges)
+   Access to tables is controlled by the table `DTP_STAGING.STREAMLIT_SCHEMA.REFERENCE_DATA_PRIVILEGES`.
+   A user must have a Snowflake role that matches an entry in this table to edit a specific reference table.
+
+   2.1. Granting Access
+        To allow a role to manage a table, insert a row into the privileges table:
+
+        INSERT INTO DTP_STAGING.STREAMLIT_SCHEMA.REFERENCE_DATA_PRIVILEGES
+        (ROLE_NAME, DATABASE_NAME, SCHEMA_NAME, TABLE_NAME)
+        VALUES
+        ('TARGET_ROLE_NAME', 'DATABASE_NAME', 'SCHEMA_NAME', 'TABLE_NAME');
+
+        Example: Grant access to 'RESEARCH_ANALYST' for table 'AREA_LOOKUP_DESK':
+        INSERT INTO DTP_STAGING.STREAMLIT_SCHEMA.REFERENCE_DATA_PRIVILEGES
+        (ROLE_NAME, DATABASE_NAME, SCHEMA_NAME, TABLE_NAME)
+        VALUES
+        ('RESEARCH_ANALYST', 'DTP_STAGING', 'XOVIS_LOOKUPS', 'AREA_LOOKUP_DESK');
+
+   2.2. Revoking Access
+        To revoke access, delete the corresponding row:
+
+        DELETE FROM DTP_STAGING.STREAMLIT_SCHEMA.REFERENCE_DATA_PRIVILEGES
+        WHERE ROLE_NAME = 'TARGET_ROLE_NAME'
+          AND SCHEMA_NAME = 'SCHEMA_NAME'
+          AND TABLE_NAME = 'TABLE_NAME';
+
+3. Maintenance & Setup
+
+   3.1. Prerequisites
+        - The Streamlit app role must have:
+          - SELECT/INSERT/UPDATE/DELETE/TRUNCATE on target reference tables.
+          - CREATE TABLE and ALTER TABLE privilege in the target schema (to create/manage sidecar tables automatically).
+          - SELECT privilege on the `REFERENCE_DATA_PRIVILEGES` table.
+          - SELECT privilege on the `VALIDATION_RULES` table.
+        - Access to modify reference tables with this app is determined by the `REFERENCE_DATA_PRIVILEGES` table.
+
+   3.2. Automatic Initialization
+        - When a table is selected, the app automatically ensures:
+          1. A `<TABLE>_STATE` table exists.
+          2. A `<TABLE>_AUDIT_LOG` table exists.
+        - If `<TABLE>_STATE` is created for the first time, it is backfilled from the base table and receives:
+          - `ROW_ID` (UUID per row)
+          - `ROW_VERSION` (initial value `1`)
+          - `ROW_UPDATED_AT`
+          - `ROW_UPDATED_BY`
+        - If `<TABLE>_STATE` already exists but misses required metadata columns, the app auto-migrates it.
+
+   3.3. Column Requirements
+        - The app relies on `ROW_ID` for row identity across Excel round-trips.
+        - The app relies on `ROW_VERSION` for row-level latest-version protection.
+        - Users MUST NOT remove or change `ROW_ID` and `ROW_VERSION` in downloaded files.
+        - `ROW_UPDATED_AT` and `ROW_UPDATED_BY` are managed by the app and should remain unchanged by users.
+        - Base table schema is not modified by this feature.
+        - Downloaded column order is optimized for editing (mandatory business columns can appear first, based on the configured validation rules).
+
+   3.4. State and Audit Sidecar Tables (Identity + Auditing)
+        The app now uses two sidecar tables per managed lookup table:
+
+        - `<TABLE>_STATE` (identity/state table)
+          - Purpose:
+            - Stores current editable version of the table plus system metadata.
+            - Preserves stable row identity across Excel round-trips.
+          - Columns:
+            - All columns from base `<TABLE>`
+            - `ROW_ID` (string; stable surrogate key, generated once)
+            - `ROW_VERSION` (number; optimistic concurrency token)
+            - `ROW_UPDATED_AT` (timestamp_ntz)
+            - `ROW_UPDATED_BY` (string)
+          - How it is used:
+            - Downloads are sourced from `_STATE` (not directly from base table).
+            - Uploads are matched by `ROW_ID`.
+            - Existing-row updates/deletes are allowed only when uploaded `ROW_VERSION` matches current value in `_STATE`.
+            - After successful processing, `_STATE` becomes the canonical app state for the next cycle.
+
+        - `<TABLE>_AUDIT_LOG` (column-level audit history)
+          - Purpose:
+            - Stores the detailed audit trail for inserts, updates, and deletes.
+            - Captures exactly which columns changed and the before/after values.
+          - Columns:
+            - `AUDIT_ID` (string/uuid)
+            - `BATCH_ID` (string/uuid; groups one upload transaction)
+            - `ACTION_TYPE` (string: `INSERT` | `UPDATE` | `DELETE`)
+            - `CHANGED_AT` (timestamp_ntz)
+            - `CHANGED_BY` (string)
+            - `ROW_ID` (string)
+            - `ROW_VERSION_BEFORE` (number, nullable)
+            - `ROW_VERSION_AFTER` (number, nullable)
+            - `COLUMN_NAME` (string)
+            - `OLD_VALUE` (variant or string)
+            - `NEW_VALUE` (variant or string)
+          - How it is used:
+            - For updates: one audit row per changed column.
+            - For inserts: one audit row per inserted column (`OLD_VALUE` null).
+            - For deletes: one audit row per deleted column (`NEW_VALUE` null).
+            - Enables complete row history reconstruction by querying all rows for a `ROW_ID`.
+
+   3.5. Background Update Logic (Important)
+        During Confirm Update, the app:
+        1. Loads current rows from `<TABLE>_STATE`.
+        2. Compares upload vs state by `ROW_ID`.
+        3. Classifies each row as `INSERT`, `UPDATE`, or `DELETE` (missing existing rows are treated as deletes).
+        4. For existing rows, validates uploaded `ROW_VERSION` equals current `ROW_VERSION`.
+        5. Builds column-level audit records (`OLD_VALUE`/`NEW_VALUE`) in `<TABLE>_AUDIT_LOG`.
+        6. In one transaction:
+           - rewrites `<TABLE>_STATE`,
+           - rewrites base `<TABLE>` from `<TABLE>_STATE` base columns only,
+           - appends audit rows.
+        7. Rolls back on any error/conflict.
+
+   3.6. Troubleshooting
+        - "Concurrency conflict for ROW_ID ...": Upload contains stale row version. User must re-download latest file and re-apply changes.
+        - "Uploaded file is missing required columns": Usually `ROW_ID`/`ROW_VERSION` or base columns were removed. Re-download template.
+        - "State table contains duplicate ROW_ID values": Data integrity issue in `<TABLE>_STATE`; repair required before further updates.
+        - "Validation configuration error(s) detected": One or more rules in `VALIDATION_RULES` are invalid (unsupported rule type, non-array values, duplicate rules for one column, missing target column, invalid MAX_LENGTH value, etc.).
+
+4. Validation Rules Management
+   Validation rules are stored in:
+   `DTP_STAGING.STREAMLIT_SCHEMA.VALIDATION_RULES`
+
+   4.1. Validation Rules Table Structure
+        The app expects these key columns:
+        - `DATABASE_NAME`
+        - `SCHEMA_NAME`
+        - `TABLE_NAME`
+        - `COLUMN_NAME`
+        - `VALIDATION_RULE_TYPE`
+        - `VALIDATION_RULE_VALUES` (ARRAY)
+        - `RULE_DESCRIPTION`
+
+        Notes:
+        - Exactly one rule per column is supported. Do not create multiple rows for the same target column/table combination.
+        - `VALIDATION_RULE_TYPE` is treated case-insensitively (e.g. `max_length` = `MAX_LENGTH`).
+
+   4.2. Supported Rule Types
+        - `EXACT_MATCH`
+          - `VALIDATION_RULE_VALUES` should contain allowed values.
+          - Include `'NULL'` in the array if nulls should be allowed for that column.
+          - Matching is case-insensitive (e.g. `active`, `Active`, `ACTIVE` are equivalent).
+          - Comma-separated multi-values in one cell are supported; each value is validated independently and the cell fails if any value is invalid.
+        - `MAX_LENGTH`
+          - `VALIDATION_RULE_VALUES` should contain one integer value (example: `[50]`).
+          - Spaces are excluded from character count.
+          - Null values are not allowed for this rule type.
+
+   4.3. Example Inserts
+        EXACT_MATCH example:
+        INSERT INTO DTP_STAGING.STREAMLIT_SCHEMA.VALIDATION_RULES
+        (DATABASE_NAME, SCHEMA_NAME, TABLE_NAME, COLUMN_NAME, VALIDATION_RULE_TYPE, VALIDATION_RULE_VALUES, RULE_DESCRIPTION)
+        VALUES
+        ('DTP_STAGING', 'CORPORATE_KPI_DEFINITION', 'KPI_CATALOG', 'KPI_STATUS', 'EXACT_MATCH', ARRAY_CONSTRUCT('Active', 'Inactive', 'Draft', 'Proposed', 'NULL'), 'Allowed KPI status values');
+
+        MAX_LENGTH example:
+        INSERT INTO DTP_STAGING.STREAMLIT_SCHEMA.VALIDATION_RULES
+        (DATABASE_NAME, SCHEMA_NAME, TABLE_NAME, COLUMN_NAME, VALIDATION_RULE_TYPE, VALIDATION_RULE_VALUES, RULE_DESCRIPTION)
+        VALUES
+        ('DTP_STAGING', 'CORPORATE_KPI_DEFINITION', 'KPI_CATALOG', 'KPI_NAME', 'MAX_LENGTH', ARRAY_CONSTRUCT(50), 'KPI name must be 50 characters or fewer (spaces excluded).');
+
+   4.4. Mandatory Column Determination
+        - A column is treated as mandatory when it has an `EXACT_MATCH` rule and `VALIDATION_RULE_VALUES` does not include `'NULL'`.
+        - Mandatory columns are moved to the start of the downloaded Excel file to improve data-entry flow.
+        - The app shows a user note to focus on the first `N` columns (for example `A-N`) when mandatory columns exist.
+
+   4.5. Validation Rule Visibility in UI
+        - Before users download/edit, the app shows a "Validation Rules Summary" table.
+        - The summary includes: `COLUMN_NAME`, `RULE_TYPE`, rule details, and whether the field is mandatory.
+        - This is intended to reduce avoidable upload errors by surfacing constraints up front.
+
+   4.6. KPI Catalog Table Specific Behavior
+        Applies only to:
+        `DTP_STAGING.CORPORATE_KPI_DEFINITION.KPI_CATALOG`
+
+        - Atlan data dictionary link is displayed in the UI:
+          `https://dubaiairports.atlan.com/assets/dfe6cb10-e106-472f-93f2-186c79b04fbe/`
+        - Conditional null exception:
+          - If `KPI_STATUS` is not `Active`, NULLs are allowed for that row.
+          - This supports non-active KPI rows where certain fields may be intentionally blank.
+

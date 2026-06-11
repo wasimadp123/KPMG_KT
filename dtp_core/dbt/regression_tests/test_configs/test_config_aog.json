@@ -1,0 +1,24 @@
+{
+  "tests": [
+ 
+    {
+      "name": "flight_movement_unique_key_check",
+      "sql_file": "queries/AOG/flight_movement_unique_key_check.sql",
+      "success_criteria": "zero_rows",
+      "description": "There is no duplication for unique key, the expected test result should return 0 rows to pass",
+      "database_name": "DTP_DATAMART",
+      "schema_name": "FLIGHT", 
+      "table_name": "FLIGHT_MOVEMENT_F"
+    },
+  
+    {
+      "name": "total_scheduled_ground_time",
+      "sql_file": "queries/AOG/total_scheduled_ground_time.sql",
+      "success_criteria": "zero_rows",
+      "description": "Checks total scheduled ground time is matching with source, the expected test result should return 0 rows to pass",
+      "database_name": "DTP_SEMANTIC",
+      "schema_name": "FLIGHT_EVENTS",
+      "table_name": "FLIGHT_EVENTS_T"
+    }
+  ]
+}

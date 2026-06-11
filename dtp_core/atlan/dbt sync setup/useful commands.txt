@@ -1,0 +1,22 @@
+Bucket name: arn:aws:s3:::azure-atlan-vcluster-atlan9378f-55255o98pojd
+Prefix name: offline_extractor
+Region: eu-west-2
+TOKEN: 5fbc0ac0980a28b8746eef51c29f5965d8f08aed189be6bea6b293c39041ffa8
+
+#-----------------------------------------#
+python3 hmac_s3presigned_url.py --action list_objects --bucket azure-atlan-vcluster-atlan9378f-55255o98pojd --key offline_extractor/ --region eu-west-2
+python3 hmac_s3presigned_url.py --action put_object --bucket azure-atlan-vcluster-atlan9378f-55255o98pojd  --key offline_extractor/test1.txt --upload /Users/dvkalra/Downloads/dk_test.rtf --region eu-west-2
+python3 hmac_s3presigned_url.py --action delete_object --bucket azure-atlan-vcluster-atlan9378f-55255o98pojd --key offline_extractor/test1.txt  --region eu-west-2
+
+
+
+Automation Script Flow
+cd /home/aafadmin/dbt/dbt_snowflake/dtp_dev
+dbt compile --full-refresh
+cd /home/aafadmin/dbt/dbt_snowflake/utility_scripts
+python3 send_dbt_metadata_to_atlan.py --action put_object --bucket azure-atlan-vcluster-atlan9378f-55255o98pojd  --key offline_extractor/dtp_dev/manifest.json --upload /home/aafadmin/dbt_snowflake/dtp_dev/target/manifest.json --region eu-west-2
+python3 send_dbt_metadata_to_atlan.py --action put_object --bucket azure-atlan-vcluster-atlan9378f-55255o98pojd  --key offline_extractor/dtp_dev/run_results.json --upload /home/aafadmin/dbt_snowflake/dtp_dev/target/run_results.json --region eu-west-2
+
+
+
+python3 send_dbt_metadata_to_atlan.py --action list_objects --bucket azure-atlan-vcluster-atlan9378f-55255o98pojd --key offline_extractor/ --region eu-west-2

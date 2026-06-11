@@ -1,0 +1,15 @@
+{
+  "tests": [
+    {
+      "name": "example_range_test",
+      "sql_file": "queries/example_range_test.sql", 
+      "success_criteria": "range",
+      "min_value": -10,
+      "max_value": 10,
+      "description": "Example test that should return value between min_value and max_value",
+      "database_name": "DTP_SEMANTIC",
+      "schema_name": "FLIGHT_LOAD", 
+      "table_name": "FLIGHT_LOAD_T"
+    }
+  ]
+}

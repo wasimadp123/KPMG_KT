@@ -1,0 +1,105 @@
+Task 1444 – Enhancement (High User Importance): Rkey-Based Lookups/Flags
+
+- Objective:
+Implement essential calculated fields previously available only in AFTTAB derivative tables (via SQL, not visible to end users) 
+to ensure continuity post-Dataplayground. These fields are critical for airfield analysis and cannot be achieved within Tableau.
+
+- Delivered Fields:
+* rkey
+* terminal_pair
+* arrival_urno
+* departure_urno
+
+Deployment Steps:
+
+- Execute DDL Scripts in sequence.: 
+Location: dbt/ddls/Task 1444 DDLs.sql
+
+- Synchronize Production Branch
+Sync Production branch to DBT and Airflow servers.
+1. For syncing DBT script -> open Prod Airflow UI -> search for dbt_prod_sync -> manually trigger the dag for successful execution 
+2. For syncing Airflow script -> open Prod DBT server -> go to folder 
+cd /airflow_repo_branches/refresh_scripts -> execute file ./prod_ariflow_refresh.sh
+
+- Execute Full Load DAG
+* Manually trigger in Airflow (Production).
+* Open Airflow UI -> search for dbt_prod_one_time_load -> manually trigger the dag for successful execution
+
+- Execute Incremental Load DAG
+* Manually trigger in Airflow (Production).
+* Open Airflow UI -> search for dbt_prod_data_refresh -> manually trigger the dag for successful execution
+
+- Permissions:
+* All DDLs must be executed under the role_dtp_dataops role to ensure Airflow runs without issues.
+* Once the Full Load and Incremental Load DAGs have successfully completed, BT must re-check and confirm that business user permissions are correctly applied on the data 
+products — both the underlying table and the FLIGHT_EVENTS_UTC view.
+
+- Post-Deployment Validation
+* Confirm new fields are populated and visible in the semantic layer.
+* Validate business users permissions.
+
+___________________________________________________________________________________________________________________________________
+
+
+Task 1523 – Missing EK Flights
+
+- Objective:
+To fix the missing flights in EK files from flight load data product.
+
+Deployment Steps:
+
+- Execute DDL Scripts in sequence.: 
+Location: dbt/ddls/Task 1523 DDLs.sql
+
+- Synchronize Production Branch
+Sync Production branch to DBT and Airflow servers.
+1. For syncing DBT script -> open Prod Airflow UI -> search for dbt_prod_sync -> manually trigger the dag for successful execution 
+2. For syncing Airflow script -> open Prod DBT server -> go to folder 
+cd /airflow_repo_branches/refresh_scripts -> execute file ./prod_ariflow_refresh.sh
+
+- Execute Full Load DAG
+* Manually trigger in Airflow (Production).
+* Open Airflow UI -> search for dbt_prod_one_time_load -> manually trigger the dag for successful execution
+
+- Permissions:
+* All DDLs must be executed under the role_dtp_dataops role to ensure Airflow runs without issues.
+* Once the Full Load and Incremental Load DAGs have successfully completed, BT must re-check and confirm that business user permissions are correctly applied on the data 
+product.
+
+- Post-Deployment Validation
+* Confirm missing flights metrics are captured in the flight load data product.
+* Validate business users permissions.
+
+
+___________________________________________________________________________________________________________________________________
+
+
+Task 1366 – FL - reconciliation flag incorrect for June
+
+- Objective:
+To apply the new logic for reconciliation flag in flight load.
+
+Deployment Steps:
+
+- Execute DDL Scripts in sequence.: 
+Location: dbt/ddls/Task 1366 DDLs.sql
+
+- Synchronize Production Branch
+Sync Production branch to DBT and Airflow servers.
+1. For syncing DBT script -> open Prod Airflow UI -> search for dbt_prod_sync -> manually trigger the dag for successful execution 
+2. For syncing Airflow script -> open Prod DBT server -> go to folder 
+cd /airflow_repo_branches/refresh_scripts -> execute file ./prod_ariflow_refresh.sh
+
+- Execute Full Load DAG
+* Manually trigger in Airflow (Production).
+* Open Airflow UI -> search for dbt_prod_one_time_load -> manually trigger the dag for successful execution
+
+- Permissions:
+* All DDLs must be executed under the role_dtp_dataops role to ensure Airflow runs without issues.
+* Once the Full Load and Incremental Load DAGs have successfully completed, BT must re-check and confirm that business user permissions are correctly applied on the data 
+product.
+
+- Post-Deployment Validation
+* Confirm the reconciliation flag is reflected correctly.
+* Validate business users permissions.
+

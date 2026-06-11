@@ -1,0 +1,88 @@
+Reference Data Manager - User Guide
+
+1. Introduction
+   The Reference Data Manager lets you safely update lookup tables in Snowflake using Excel.
+   You can insert, update, or delete rows, and the app enforces validation rules and audit logging.
+
+   Note:
+   - The app protects each row using a version check. This helps prevent accidental overwrites when multiple people edit the same table.
+
+2. How to Update Reference Data Tables
+
+   Step 1: Select table to update.
+   - Open the Reference Data Manager streamlit app in Snowflake.
+   - Select the Schema containing the table you want to modify.
+   - Select the Table from the dropdown list.
+     (Note: You will only see tables that your role is permitted to edit.)
+   
+   Step 2: Download Current Data
+   - Click the Download Excel button to get the latest version of the table.
+   - Open the file in Excel.
+   - CRITICAL: Do NOT remove or rename the columns `ROW_ID`, `ROW_VERSION`, `ROW_UPDATED_AT`, and `ROW_UPDATED_BY`. These are required for the system to process your changes.
+
+   Step 3: Edit in Excel
+   - Add rows:
+     - Add a new row and leave `ROW_ID` and `ROW_VERSION` empty for that row.
+   - Update rows:
+     - Change business data fields only.
+     - Do not modify `ROW_ID` or `ROW_VERSION`.
+   - Delete rows:
+     - Remove the row from the sheet entirely.
+     - Omitted existing rows are treated as deletes.
+
+   Step 4: Upload Changes
+   - Return to the app and go to the "Upload New Data" section.
+   - Upload your modified Excel file.
+   - The system will show a Preview of Changes (Inserts, Updates, Deletes).
+   - The system will also run table-specific validation checks if rules are configured by the admin.
+   - Review the changes carefully.
+   - Click Confirm Update to apply them to the database. The button stays disabled if validation checks fail.
+
+3. How latest-version protection works
+   - Each row has a version marker (`ROW_VERSION`) used by the system.
+   - If someone else updates a row after you download the file, that row is no longer the latest version (i.e. a stale row).
+   - If you upload a stale row, the app blocks the upload to avoid replacing newer data.
+   - What to do if this happens:
+     1. Download latest file.
+     2. Re-apply your intended edits.
+     3. Upload again.
+
+4. Validation Checks
+   Validation rules are configured by admins per table/column. Supported rules:
+   - EXACT_MATCH:
+     Value must match one of the configured allowed values.
+   - MAX_LENGTH:
+     Your value must not exceed the configured maximum number of characters for that column.
+     Spaces are not counted as characters for this rule.
+     Null/blank values are not allowed for MAX_LENGTH rules.
+
+   If validation fails, the app shows:
+   - The column that failed.
+   - The rule type that failed.
+   - A small sample of invalid values.
+
+   Fix those values in Excel and upload again.
+
+5. Common Errors and Solutions
+   - "Uploaded file is missing required columns"
+     Cause: Required columns (usually `ROW_ID` / `ROW_VERSION`) were removed or renamed.
+     Fix: Re-download and re-apply changes.
+
+   - "The row was updated by someone else" / "Concurrency conflict for ROW_ID ..."
+     Cause: Your file has an older version of one or more rows.
+     Fix: Download latest file and re-apply changes.
+
+   - "Validation check(s) failed"
+     Cause: One or more uploaded values violate configured rules.
+     Fix: Correct values and upload again.
+
+   - "Validation configuration error(s) detected"
+     Cause: Admin-side validation rule setup is invalid.
+     Fix: Contact app administrator.
+
+6. Best Practices
+   - Always start from a fresh download when possible.
+   - Avoid editing system columns (`ROW_ID`, `ROW_VERSION`, `ROW_UPDATED_AT`, `ROW_UPDATED_BY`).
+   - Keep uploads focused and small when many people are editing the same table.
+   - Review the delete tab carefully before clicking "Confirm Update".
+

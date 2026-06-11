@@ -1,0 +1,35 @@
+{
+    "dev": {
+        "account": "DUBAIAIRPORTS-DLHDEV",
+        "private_key_passphrase": "snowflake",
+        "private_key_path": "/home/aafadmin/dbt_snowflake/keys/snowflake_pk.p8",
+        "type": "snowflake",
+        "user": "USER_DTP_DATAOPS",
+        "warehouse": "VW_DTP_DATAOPS",
+        "database": "DTP_STAGING",
+        "schema": "LOGS",
+        "role": "ROLE_DTP_DATAOPS"
+    },
+    "uat": {
+        "account": "DUBAIAIRPORTS-DLHTEST",
+        "private_key_passphrase": "snowflake",
+        "private_key_path": "/dbt/dbtprojects/.sf_uat_pk.p8",
+        "type": "snowflake",
+        "user": "USER_DTP_DATAOPS",
+        "warehouse": "VW_DTP_DATAOPS",
+        "database": "DTP_STAGING",
+        "schema": "LOGS",
+        "role": "ROLE_DTP_DATAOPS"
+    },
+    "prod": {
+        "account": "DUBAIAIRPORTS-DLHPROD",
+        "private_key_passphrase": "snowflake",
+        "private_key_path": "/dbt/dbtprojects/.sf_pk.p8",
+        "type": "snowflake",
+        "user": "USER_DTP_DATAOPS",
+        "warehouse": "VW_DTP_DATAOPS",
+        "database": "DTP_STAGING",
+        "schema": "LOGS",
+        "role": "ROLE_DTP_DATAOPS"
+    }
+}

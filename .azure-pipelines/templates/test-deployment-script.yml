@@ -1,0 +1,375 @@
+# TEST Environment Deployment Script
+# Runs regression tests, merges to uat_dbt if successful
+
+parameters:
+- name: environment
+  type: string
+- name: branchName  
+  type: string
+- name: repoPath
+  type: string
+- name: regressionTestsPath
+  type: string
+- name: uatRepoPath
+  type: string
+- name: dbtProfilesPath
+  type: string
+- name: dbtProfileName
+  type: string
+- name: dbtTarget
+  type: string
+- name: targetBranch
+  type: string
+- name: snowflakeConfigPath
+  type: string
+- name: backupConfigPath
+  type: string
+- name: backupArchiveDb
+  type: string
+- name: backupArchiveSchema
+  type: string
+
+steps:
+- script: |
+    echo "Starting TEST DTP regression testing pipeline..."
+    echo "Environment: ${{ parameters.environment }}"
+    echo "Branch: ${{ parameters.branchName }}"
+    echo "Repository path: ${{ parameters.repoPath }}"
+    echo "Regression tests path: ${{ parameters.regressionTestsPath }}"
+  displayName: 'Pipeline Information'
+
+- script: |
+    echo "Updating repository to latest ${{ parameters.branchName }} branch..."
+    
+    # Run as root user with comprehensive error handling
+    if [ -z "${SYSTEM_ACCESSTOKEN:-}" ]; then
+      echo "✗ ERROR: SYSTEM_ACCESSTOKEN is empty in this step environment."
+      exit 1
+    fi
+    sudo env SYSTEM_ACCESSTOKEN=\"${SYSTEM_ACCESSTOKEN}\" bash -c "
+      if [ -z \"\${SYSTEM_ACCESSTOKEN:-}\" ]; then
+        echo '✗ ERROR: SYSTEM_ACCESSTOKEN did not propagate into root shell.'
+        exit 1
+      fi
+      token_clean=\$(printf '%s' \"\${SYSTEM_ACCESSTOKEN}\" | tr -d '\r\n')
+      if [ -z \"\${token_clean}\" ]; then
+        echo '✗ ERROR: SYSTEM_ACCESSTOKEN became empty after trimming.'
+        exit 1
+      fi
+
+      askpass_file=\"/root/.git-askpass.\$\$\"
+      printf '%s\n' \
+        '#!/usr/bin/env bash' \
+        'if echo $1 | grep -qi username; then' \
+        '  echo build' \
+        'else' \
+        '  echo $SYSTEM_ACCESSTOKEN' \
+        'fi' > \"\${askpass_file}\"
+      chmod 700 \"\${askpass_file}\"
+      trap 'rm -f \"\${askpass_file}\"' EXIT
+      export GIT_TERMINAL_PROMPT=0
+      export GCM_INTERACTIVE=Never
+      export GIT_ASKPASS=\"\${askpass_file}\"
+      export SSH_ASKPASS=\"\${askpass_file}\"
+      export GIT_CONFIG_COUNT=1
+      export GIT_CONFIG_KEY_0=credential.helper
+      export GIT_CONFIG_VALUE_0=
+
+      # Check if repository path exists
+      if [ ! -d '${{ parameters.repoPath }}' ]; then
+        echo '✗ ERROR: Repository path does not exist: ${{ parameters.repoPath }}'
+        echo 'Pipeline will be terminated to prevent data loss'
+        exit 1
+      fi
+      
+      echo '✓ Repository path exists: ${{ parameters.repoPath }}'
+      
+      # Change to repository directory with error handling
+      if ! cd '${{ parameters.repoPath }}'; then
+        echo '✗ ERROR: Failed to change to repository directory: ${{ parameters.repoPath }}'
+        echo 'Pipeline will be terminated to prevent data loss'
+        exit 1
+      fi
+      
+      echo '✓ Successfully changed to repository directory'
+      
+      # Verify this is a git repository
+      if [ ! -d '.git' ]; then
+        echo '✗ ERROR: Directory is not a git repository: ${{ parameters.repoPath }}'
+        echo 'Pipeline will be terminated to prevent data loss'
+        exit 1
+      fi
+      
+      echo '✓ Confirmed git repository'
+      
+      # Fetch from origin with error handling
+      echo 'Fetching latest changes from origin...'
+      if ! git fetch origin ${{ parameters.branchName }}; then
+        echo '✗ ERROR: Git fetch failed for branch ${{ parameters.branchName }}'
+        echo 'Pipeline will be terminated to prevent data loss'
+        exit 1
+      fi
+      
+      echo '✓ Successfully fetched from origin'
+      
+      # Reset to origin branch with error handling
+      echo 'Resetting to origin/${{ parameters.branchName }}...'
+      if ! git reset --hard origin/${{ parameters.branchName }}; then
+        echo '✗ ERROR: Git reset failed for origin/${{ parameters.branchName }}'
+        echo 'Pipeline will be terminated to prevent data loss'
+        exit 1
+      fi
+      
+      echo '✓ Successfully reset to origin/${{ parameters.branchName }}'
+      echo '✓ Repository update completed successfully'
+    "
+  displayName: 'Update Repository'
+  env:
+    SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+
+- script: |
+    echo "Running regression tests using Python script..."
+    
+    # Run as root user with error handling
+    sudo su - root -c "
+      # Check if repository path exists and change to it
+      if [ ! -d '${{ parameters.repoPath }}' ]; then
+        echo '✗ ERROR: Repository path does not exist: ${{ parameters.repoPath }}'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      if ! cd '${{ parameters.repoPath }}'; then
+        echo '✗ ERROR: Failed to change to repository directory: ${{ parameters.repoPath }}'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      echo '✓ Successfully changed to repository directory'
+      
+      # Check if regression tests directory exists
+      if [ ! -d '${{ parameters.regressionTestsPath }}' ]; then
+        echo '✗ ERROR: Regression tests directory not found at ${{ parameters.regressionTestsPath }}'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      echo '✓ Regression tests directory found: ${{ parameters.regressionTestsPath }}'
+      
+      # Check if Python test runner exists
+      test_runner='${{ parameters.regressionTestsPath }}/run_tests.py'
+      if [ ! -f \"\$test_runner\" ]; then
+        echo '✗ ERROR: Python test runner not found at \$test_runner'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      echo '✓ Python test runner found: '\$test_runner
+      
+      # Check if python3.9 is available
+      if ! command -v python3.9 >/dev/null 2>&1; then
+        echo '✗ ERROR: python3.9 is not available'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      echo '✓ Python3.9 is available'
+      
+      # Check if dbt profiles path exists
+      if [ ! -f '${{ parameters.dbtProfilesPath }}' ]; then
+        echo '✗ ERROR: DBT profiles file not found at ${{ parameters.dbtProfilesPath }}'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      echo '✓ DBT profiles file found: ${{ parameters.dbtProfilesPath }}'
+      
+      echo 'Starting regression test execution...'
+      echo 'Using dbt profile: ${{ parameters.dbtProfileName }} (target: ${{ parameters.dbtTarget }})'
+      echo 'Profiles path: ${{ parameters.dbtProfilesPath }}'
+      
+      # Run Python regression tests with error handling
+      if ! python3.9 \"\$test_runner\" \\
+        '${{ parameters.regressionTestsPath }}' \\
+        '${{ parameters.dbtProfilesPath }}' \\
+        '${{ parameters.dbtProfileName }}' \\
+        '${{ parameters.dbtTarget }}'; then
+        echo '✗ ERROR: Regression tests failed - stopping pipeline'
+        exit 1
+      fi
+      
+      echo '✓ All regression tests passed successfully'
+    "
+  displayName: 'Run Regression Tests'
+
+- script: |
+    echo "Merging ${{ parameters.branchName }} to ${{ parameters.targetBranch }}..."
+    
+    if [ -z "${SYSTEM_ACCESSTOKEN:-}" ]; then
+      echo "✗ ERROR: SYSTEM_ACCESSTOKEN is empty in this step environment."
+      exit 1
+    fi
+    sudo env SYSTEM_ACCESSTOKEN=\"${SYSTEM_ACCESSTOKEN}\" bash -c "
+      if [ -z \"\${SYSTEM_ACCESSTOKEN:-}\" ]; then
+        echo '✗ ERROR: SYSTEM_ACCESSTOKEN did not propagate into root shell.'
+        exit 1
+      fi
+      token_clean=\$(printf '%s' \"\${SYSTEM_ACCESSTOKEN}\" | tr -d '\r\n')
+      if [ -z \"\${token_clean}\" ]; then
+        echo '✗ ERROR: SYSTEM_ACCESSTOKEN became empty after trimming.'
+        exit 1
+      fi
+
+      askpass_file=\"/root/.git-askpass.\$\$\"
+      printf '%s\n' \
+        '#!/usr/bin/env bash' \
+        'if echo $1 | grep -qi username; then' \
+        '  echo build' \
+        'else' \
+        '  echo $SYSTEM_ACCESSTOKEN' \
+        'fi' > \"\${askpass_file}\"
+      chmod 700 \"\${askpass_file}\"
+      trap 'rm -f \"\${askpass_file}\"' EXIT
+      export GIT_TERMINAL_PROMPT=0
+      export GCM_INTERACTIVE=Never
+      export GIT_ASKPASS=\"\${askpass_file}\"
+      export SSH_ASKPASS=\"\${askpass_file}\"
+      export GIT_CONFIG_COUNT=1
+      export GIT_CONFIG_KEY_0=credential.helper
+      export GIT_CONFIG_VALUE_0=
+
+      # Check if target repo path exists
+      if [ ! -d '${{ parameters.uatRepoPath }}' ]; then
+        echo '✗ ERROR: Target repository path does not exist: ${{ parameters.uatRepoPath }}'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      echo '✓ Target repository path exists: ${{ parameters.uatRepoPath }}'
+      
+      # Navigate to target repo path with error handling
+      if ! cd '${{ parameters.uatRepoPath }}'; then
+        echo '✗ ERROR: Failed to change to target repository directory: ${{ parameters.uatRepoPath }}'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      echo '✓ Successfully changed to target repository directory'
+      
+      # Verify this is a git repository
+      if [ ! -d '.git' ]; then
+        echo '✗ ERROR: Target directory is not a git repository: ${{ parameters.uatRepoPath }}'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      echo '✓ Confirmed target git repository'
+      
+      # Update target branch using fetch and reset (safer than pull)
+      echo 'Fetching target branch: ${{ parameters.targetBranch }}'
+      if ! git fetch origin ${{ parameters.targetBranch }}; then
+        echo '✗ ERROR: Failed to fetch target branch: ${{ parameters.targetBranch }}'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      echo 'Resetting to target branch: ${{ parameters.targetBranch }}'
+      if ! git reset --hard origin/${{ parameters.targetBranch }}; then
+        echo '✗ ERROR: Failed to reset to target branch: ${{ parameters.targetBranch }}'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      # Fetch latest source branch changes
+      echo 'Fetching source branch: ${{ parameters.branchName }}'
+      if ! git fetch origin ${{ parameters.branchName }}; then
+        echo '✗ ERROR: Failed to fetch source branch: ${{ parameters.branchName }}'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      # Merge source branch into target branch
+      echo 'Merging ${{ parameters.branchName }} into ${{ parameters.targetBranch }}'
+      if ! git merge origin/${{ parameters.branchName }} --no-ff -m 'Auto-merge: ${{ parameters.branchName }} to ${{ parameters.targetBranch }} after successful regression tests'; then
+        echo '✗ ERROR: Failed to merge ${{ parameters.branchName }} into ${{ parameters.targetBranch }}'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      # Push the merge
+      echo 'Pushing merged changes to ${{ parameters.targetBranch }}'
+      if ! git push origin ${{ parameters.targetBranch }}; then
+        echo '✗ ERROR: Failed to push merged changes to ${{ parameters.targetBranch }}'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      echo '✓ Successfully merged ${{ parameters.branchName }} to ${{ parameters.targetBranch }}'
+    "
+  displayName: 'Merge to ${{ parameters.targetBranch }} Branch'
+  env:
+    SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+
+- script: |
+    echo "TEST job failed. Triggering automatic rollback (TEST + DEV)..."
+    
+    if [ -z "${SYSTEM_ACCESSTOKEN:-}" ]; then
+      echo "✗ ERROR: SYSTEM_ACCESSTOKEN is empty in this step environment."
+      exit 1
+    fi
+    sudo env SYSTEM_ACCESSTOKEN=\"${SYSTEM_ACCESSTOKEN}\" bash -c "
+      if [ -z \"\${SYSTEM_ACCESSTOKEN:-}\" ]; then
+        echo '✗ ERROR: SYSTEM_ACCESSTOKEN did not propagate into root shell.'
+        exit 1
+      fi
+      token_clean=\$(printf '%s' \"\${SYSTEM_ACCESSTOKEN}\" | tr -d '\r\n')
+      if [ -z \"\${token_clean}\" ]; then
+        echo '✗ ERROR: SYSTEM_ACCESSTOKEN became empty after trimming.'
+        exit 1
+      fi
+
+      askpass_file=\"/root/.git-askpass.\$\$\"
+      printf '%s\n' \
+        '#!/usr/bin/env bash' \
+        'if echo $1 | grep -qi username; then' \
+        '  echo build' \
+        'else' \
+        '  echo $SYSTEM_ACCESSTOKEN' \
+        'fi' > \"\${askpass_file}\"
+      chmod 700 \"\${askpass_file}\"
+      trap 'rm -f \"\${askpass_file}\"' EXIT
+
+      if [ ! -d '${{ parameters.repoPath }}' ]; then
+        echo '✗ ERROR: Repository path does not exist: ${{ parameters.repoPath }}'
+        exit 1
+      fi
+      
+      if ! cd '${{ parameters.repoPath }}'; then
+        echo '✗ ERROR: Failed to change to repository directory: ${{ parameters.repoPath }}'
+        exit 1
+      fi
+      
+      if ! command -v python3.9 >/dev/null 2>&1; then
+        echo '✗ ERROR: python3.9 is not available'
+        exit 1
+      fi
+      
+      echo 'Running rollback/rollback_manager.py for env=test'
+      GIT_TERMINAL_PROMPT=0 \
+      GCM_INTERACTIVE=Never \
+      GIT_ASKPASS=\"\${askpass_file}\" \
+      SSH_ASKPASS=\"\${askpass_file}\" \
+      GIT_CONFIG_COUNT=1 \
+      GIT_CONFIG_KEY_0=credential.helper \
+      GIT_CONFIG_VALUE_0= \
+      python3.9 rollback/rollback_manager.py \
+        --env test \
+        --config '${{ parameters.snowflakeConfigPath }}' \
+        --backup-config '${{ parameters.backupConfigPath }}' \
+        --archive-db '${{ parameters.backupArchiveDb }}' \
+        --archive-schema '${{ parameters.backupArchiveSchema }}'
+    "
+  displayName: 'Rollback on Failure (TEST + DEV)'
+  condition: failed()
+  env:
+    SYSTEM_ACCESSTOKEN: $(System.AccessToken)

@@ -1,0 +1,23 @@
+CREATE OR REPLACE TABLE DTP_DATAMART.Flight.Aircraft_D (
+    Aircraft_SK INT AUTOINCREMENT PRIMARY KEY,
+    Airline_SK INT,
+    IATA_Code VARCHAR,
+    ICAO_Code VARCHAR,
+    Body_Type VARCHAR,
+    Registration VARCHAR,
+    Engine_Type VARCHAR,
+    Height NUMBER(10,8),
+    Length NUMBER(10,8),
+    Wingspan NUMBER(10,8),
+    No_Seats INT,
+    Owner VARCHAR,
+    No_Seats_Y INT,
+    No_Seats_J INT,
+    No_Seats_F INT,
+    SerialNo_ VARCHAR,
+    Mtow INT,
+    Nose INT,
+    Valid_From DATETIME,
+    Valid_To DATETIME,
+    Deletion_Timestamp DATETIME
+);

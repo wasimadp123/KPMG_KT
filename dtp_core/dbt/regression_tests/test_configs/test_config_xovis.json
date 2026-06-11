@@ -1,0 +1,68 @@
+{
+    "tests": [
+      {
+        "name": "No_duplicate_check_in_xovis_queue_f",
+        "sql_file": "queries/XOVIS/No_duplicate_check_in_xovis_queue_f.sql",
+        "success_criteria": "zero_rows",
+        "description": "There is no duplication for unique key, the expected test result should return 0 rows to pass",
+        "database_name": "DTP_DATAMART",
+        "schema_name": "XOVIS", 
+        "table_name": "XOVIS_QUEUE_F"
+      },
+      {
+        "name": "No_duplicate_check_in_xovis_queue_t", 
+        "sql_file": "queries/XOVIS/No_duplicate_check_in_xovis_queue_t.sql",
+        "success_criteria": "zero_rows",
+        "description": "There is no duplication for unique key, the expected test result should return 0 rows to pass",
+        "database_name": "DTP_SEMANTIC",
+        "schema_name": "XOVIS", 
+        "table_name": "XOVIS_QUEUE_T"
+      },
+      {
+        "name": "Primary_Key_Null_checks_in_xovis_queue_t", 
+        "sql_file": "queries/XOVIS/Primary_Key_Null_checks_in_xovis_queue_t.sql",
+        "success_criteria": "zero_rows",
+        "description": "There is no null values for primary key, the expected test result should return 0 rows to pass",
+        "database_name": "DTP_SEMANTIC",
+        "schema_name": "XOVIS", 
+        "table_name": "XOVIS_QUEUE_T"
+      },
+      {
+        "name": "Primary_Key_Null_checks_in_xovis_queue_f", 
+        "sql_file": "queries/XOVIS/Primary_Key_Null_checks_in_xovis_queue_f.sql",
+        "success_criteria": "zero_rows",
+        "description": "There is no null values for primary key, the expected test result should return 0 rows to pass",
+        "database_name": "DTP_DATAMART",
+        "schema_name": "XOVIS", 
+        "table_name": "XOVIS_QUEUE_F"
+      },
+      {
+        "name": "No_negative_values_in_xovis_queue_t", 
+        "sql_file": "queries/XOVIS/No_negative_values_in_xovis_queue_t.sql",
+        "success_criteria": "zero_rows",
+        "description": "There is no negative values for passengers_processed and entries, the expected test result should return 0 rows to pass",
+        "database_name": "DTP_SEMANTIC",
+        "schema_name": "XOVIS", 
+        "table_name": "XOVIS_QUEUE_T"
+      },
+      {
+        "name": "Primary_Key_Null_checks_in_xovis_desk_f", 
+        "sql_file": "queries/XOVIS/Primary_Key_Null_checks_in_xovis_desk_f.sql",
+        "success_criteria": "zero_rows",
+        "description": "There is no null values for primary key, the expected test result should return 0 rows to pass",
+        "database_name": "DTP_DATAMART",
+        "schema_name": "XOVIS", 
+        "table_name": "XOVIS_DESK_F"
+      },
+      {
+        "name": "Queues_overall_checks", 
+        "sql_file": "queries/XOVIS/Queues_overall_checks.sql",
+        "success_criteria": "zero_rows",
+        "description": "Comparing records with quintab source , should give 0 records to pass",
+        "database_name": "DTP_SEMANTIC",
+        "schema_name": "XOVIS", 
+        "table_name": "XOVIS_QUEUE_T"
+      }
+    ]
+  }
+  

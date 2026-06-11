@@ -1,0 +1,57 @@
+MTR - Manual Adjustments App Documentation
+Overview
+This Streamlit application allows users to manually adjust flight load data for specific URNOs at selected airports. It provides functionality to download the latest flight load data, upload modified data, validate changes, preview differences, update audit log tables, and take snapshots of flight load data.
+The application connects to Snowflake via Snowpark and ensures proper role-based access, data validation, and audit logging.
+
+Key Features
+1.	Role-based Access Control
+   ---Uses the REFERENCE_DATA_PRIVILEGES table to restrict schema and table access based on the current Snowflake role.
+   ---Displays errors if the user does not have permission to modify data.
+2.	Download Latest Flight Load Data
+   ---Users can select an airport and input URNOs.
+   ---Retrieves current flight load data from the view DTP_SEMANTIC.FLIGHT_LOAD.FLIGHT_LOAD_V.
+   ---Allows downloading the data as an Excel file with preserved data types.
+3.	Upload and Validate Adjusted Data
+   ---Accepts Excel uploads containing manual adjustments.
+   ---Validates that only allowed columns (SEAT_COUNT, TOTAL_PASSENGERS, DIRECT_PASSENGERS, TRANSFER_PASSENGERS, etc.) are modified.
+   ---Checks that non-editable columns and unique keys (AIRPORT, URNO) remain unchanged.
+   ---Ensures the uploaded file matches the current flight load schema.
+   ---Ensures the uploaded file contains the latest value (load datetime) from flight load view
+4.	Preview Changes
+   ---Provides detailed comparison previews:
+        ---Current flight load data
+        ---Previous manual adjustments from the log table
+        ---Uploaded Excel data
+   ---Highlights any rows without changes for user review.
+5.	Confirm and Apply Updates
+   ---Inserts validated updates into the manual adjustments audit log table: DTP_SEMANTIC.MTR.MANUAL_ADJUSTMENTS_AUDIT_T.
+   ---Adds audit metadata: LAST_UPDATED, UPDATED_BY, ROW_ID, RECORD_STATUS.
+   ---Handles UUID generation for new rows.
+   ---Ensures transactional updates with rollback on failure.
+6.	Snapshot Flight Load
+   ---Users can take monthly snapshots of the flight load for auditing.
+   ---Snapshot data is stored in DTP_SEMANTIC.FLIGHT_LOAD.FLIGHT_LOAD_SNAPSHOT.
+   ---Checks if a snapshot already exists for the selected year/month and prevents overwriting without proper privilege.
+   ---Adds SNAPSHOT_TS and SNAPSHOT_BY metadata columns.
+   ---Only the user who performs the first snapshot or specific person can overwrite it.
+
+
+Streamlit Workflow
+1.	Selection
+   ---User selects an airport and inputs URNOs.
+2.	Download
+   ---App retrieves current data and provides an Excel download.
+3.	Upload
+   ---User uploads modified Excel.
+   ---App validates column integrity and non-editable fields.
+4.	Preview
+   ---Displays differences between:
+        ---Current flight load
+        ---Previous manual adjustments
+        ---Uploaded Excel data
+5.	Confirm Update
+   ---Inserts validated data into the audit log table.
+   ---Adds audit metadata and handles row identifiers.
+6.	Snapshot
+   ---Users can take monthly snapshots of the flight load for auditing.
+

@@ -1,0 +1,30 @@
+Release Notes – Bug #1537 (Timezone Fix)
+
+Objective:
+Deploy the timezone fix to the Production environment with full governance, ensuring consistency across DBT and Airflow components.
+
+Deployment Steps:
+
+1- Execute Database DDLs
+- Run the SQL script located at:
+\dbt\ddls\Bug1537 DDLs.sql
+- This must be executed in Production prior to any code synchronization.
+
+2- Synchronize Production Branch
+- Sync the Production branch for both DBT and Airflow to ensure alignment with the approved codebase.
+
+3- Execute Full Load DAG
+- Manually trigger the Full Load DAG in Airflow (Production) to rebuild the dataset with the updated logic.
+-Monitor execution logs to confirm successful completion.
+
+4- Execute Incremental Load DAG
+- Manually trigger the Incremental Load DAG in Airflow (Production) to resume normal load cycles.
+- Verify data freshness and integrity post-run.
+
+5- Post-Deployment Validation:
+- Confirm timezone adjustments are reflected accurately in target datasets.
+- Validate all permissions are accurately reflected in flight_events_t & flight_events_utc.
+
+Notes:
+* All steps must be performed in sequence without deviation.
+* Any anomalies during execution must be logged in DevOps under the associated work item for audit purposes.

@@ -1,0 +1,593 @@
+# DEV Environment Deployment Script
+# Deploys dbt code, runs Airflow DAG, then merges to test_dbt branch
+
+parameters:
+- name: environment
+  type: string
+- name: branchName  
+  type: string
+- name: repoPath
+  type: string
+- name: deploymentPath
+  type: string
+- name: dbtSourcePath
+  type: string
+- name: testRepoPath
+  type: string
+- name: airflowDAGName
+  type: string
+- name: targetBranch
+  type: string
+- name: airflowTimeoutMinutes
+  type: number
+- name: skipAirflow
+  type: boolean
+- name: snowflakeConfigPath
+  type: string
+- name: backupConfigPath
+  type: string
+- name: backupArchiveDb
+  type: string
+- name: backupArchiveSchema
+  type: string
+
+steps:
+- script: |
+    echo "Starting DEV DTP dbt deployment pipeline..."
+    echo "Environment: ${{ parameters.environment }}"
+    echo "Branch: ${{ parameters.branchName }}"
+    echo "Repository path: ${{ parameters.repoPath }}"
+    echo "DBT source path: ${{ parameters.dbtSourcePath }}"
+    echo "Deployment target: ${{ parameters.deploymentPath }}"
+  displayName: 'Pipeline Information'
+
+- script: |
+    echo "Updating repository to latest ${{ parameters.branchName }} branch..."
+    
+    # Run as root user with comprehensive error handling
+    if [ -z "${SYSTEM_ACCESSTOKEN:-}" ]; then
+      echo "✗ ERROR: SYSTEM_ACCESSTOKEN is empty in this step environment."
+      exit 1
+    fi
+    sudo env SYSTEM_ACCESSTOKEN=\"${SYSTEM_ACCESSTOKEN}\" bash -c "
+      if [ -z \"\${SYSTEM_ACCESSTOKEN:-}\" ]; then
+        echo '✗ ERROR: SYSTEM_ACCESSTOKEN did not propagate into root shell.'
+        exit 1
+      fi
+      token_clean=\$(printf '%s' \"\${SYSTEM_ACCESSTOKEN}\" | tr -d '\r\n')
+      if [ -z \"\${token_clean}\" ]; then
+        echo '✗ ERROR: SYSTEM_ACCESSTOKEN became empty after trimming.'
+        exit 1
+      fi
+
+      askpass_file=\"/root/.git-askpass.\$\$\"
+      printf '%s\n' \
+        '#!/usr/bin/env bash' \
+        'if echo $1 | grep -qi username; then' \
+        '  echo build' \
+        'else' \
+        '  echo $SYSTEM_ACCESSTOKEN' \
+        'fi' > \"\${askpass_file}\"
+      chmod 700 \"\${askpass_file}\"
+      trap 'rm -f \"\${askpass_file}\"' EXIT
+
+      export GIT_TERMINAL_PROMPT=0
+      export GCM_INTERACTIVE=Never
+      export GIT_ASKPASS=\"\${askpass_file}\"
+      export SSH_ASKPASS=\"\${askpass_file}\"
+      export GIT_CONFIG_COUNT=1
+      export GIT_CONFIG_KEY_0=credential.helper
+      export GIT_CONFIG_VALUE_0=
+
+      # Check if repository path exists
+      if [ ! -d '${{ parameters.repoPath }}' ]; then
+        echo '✗ ERROR: Repository path does not exist: ${{ parameters.repoPath }}'
+        echo 'Pipeline will be terminated to prevent data loss'
+        exit 1
+      fi
+      
+      echo '✓ Repository path exists: ${{ parameters.repoPath }}'
+      
+      # Change to repository directory with error handling
+      if ! cd '${{ parameters.repoPath }}'; then
+        echo '✗ ERROR: Failed to change to repository directory: ${{ parameters.repoPath }}'
+        echo 'Pipeline will be terminated to prevent data loss'
+        exit 1
+      fi
+      
+      echo '✓ Successfully changed to repository directory'
+      
+      # Verify this is a git repository
+      if [ ! -d '.git' ]; then
+        echo '✗ ERROR: Directory is not a git repository: ${{ parameters.repoPath }}'
+        echo 'Pipeline will be terminated to prevent data loss'
+        exit 1
+      fi
+      
+      echo '✓ Confirmed git repository'
+      
+      # Fetch from origin with error handling
+      echo 'Fetching latest changes from origin...'
+      if ! git fetch origin ${{ parameters.branchName }}; then
+        echo '✗ ERROR: Git fetch failed for branch ${{ parameters.branchName }}'
+        echo 'Pipeline will be terminated to prevent data loss'
+        exit 1
+      fi
+      
+      echo '✓ Successfully fetched from origin'
+      
+      # Reset to origin branch with error handling
+      echo 'Resetting to origin/${{ parameters.branchName }}...'
+      if ! git reset --hard origin/${{ parameters.branchName }}; then
+        echo '✗ ERROR: Git reset failed for origin/${{ parameters.branchName }}'
+        echo 'Pipeline will be terminated to prevent data loss'
+        exit 1
+      fi
+      
+      echo '✓ Successfully reset to origin/${{ parameters.branchName }}'
+      echo '✓ Repository update completed successfully'
+    "
+  displayName: 'Update Repository'
+  env:
+    SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+
+- script: |
+    echo "Creating rollback backups in Snowflake (DEV)..."
+    
+    sudo su - root -c "
+      if ! cd '${{ parameters.repoPath }}'; then
+        echo '✗ ERROR: Failed to change to repository directory: ${{ parameters.repoPath }}'
+        exit 1
+      fi
+      
+      if ! command -v python3.9 >/dev/null 2>&1; then
+        echo '✗ ERROR: python3.9 is not available'
+        exit 1
+      fi
+      
+      echo 'Running rollback/backup_manager.py for env=${{ parameters.environment }}'
+      python3.9 rollback/backup_manager.py --env '${{ parameters.environment }}' --config '${{ parameters.snowflakeConfigPath }}' --backup-config '${{ parameters.backupConfigPath }}' --archive-db '${{ parameters.backupArchiveDb }}' --archive-schema '${{ parameters.backupArchiveSchema }}'
+    "
+  displayName: 'Create Snowflake Rollback Backups (DEV)'
+
+- script: |
+    echo "Syncing dbt folders via rsync (incremental, no folder deletes)..."
+    
+    # Run as root user with error handling
+    sudo su - root -c "
+      # Ensure rsync is available
+      if ! command -v rsync >/dev/null 2>&1; then
+        echo '✗ ERROR: rsync is not available on this agent/server'
+        echo 'Install rsync or revert to a different deployment strategy'
+        exit 1
+      fi
+
+      # Check if source path exists
+      if [ ! -d '${{ parameters.dbtSourcePath }}' ]; then
+        echo '✗ ERROR: DBT source path does not exist: ${{ parameters.dbtSourcePath }}'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      echo '✓ DBT source path exists: ${{ parameters.dbtSourcePath }}'
+      
+      # Check if deployment path exists
+      if [ ! -d '${{ parameters.deploymentPath }}' ]; then
+        echo '✗ ERROR: Deployment path does not exist: ${{ parameters.deploymentPath }}'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      echo '✓ Deployment path exists: ${{ parameters.deploymentPath }}'
+
+      src='${{ parameters.dbtSourcePath }}'
+      dest='${{ parameters.deploymentPath }}'
+
+      # Sync only dbt subfolders (keeps server-specific dbt_project.yml untouched)
+      for folder in models snapshots tests macros; do
+        if [ -d \"\$src/\$folder\" ]; then
+          echo \"Syncing folder: \$folder\"
+          if [ ! -d \"\$dest/\$folder\" ]; then
+            echo \"✗ ERROR: Destination folder does not exist: \$dest/\$folder\"
+            echo \"Fix the server deployment path layout before re-running the pipeline.\"
+            exit 1
+          fi
+          if ! rsync -rv --checksum --delete --itemize-changes \"\$src/\$folder/\" \"\$dest/\$folder/\"; then
+            echo \"✗ ERROR: rsync failed for folder: \$folder\"
+            exit 1
+          fi
+        else
+          echo \"ℹ Source folder not found, skipping: \$src/\$folder\"
+        fi
+      done
+
+      echo '✓ rsync folder sync completed successfully'
+    "
+  displayName: 'Sync DBT Folders (diff sync)'
+
+- script: |
+    echo "Running dbt compile in deployment directory (DEV)..."
+
+    sudo su - root -c "
+      # Ensure dbt is available
+      if ! command -v dbt >/dev/null 2>&1; then
+        echo '✗ ERROR: dbt command is not available on this agent/server'
+        exit 1
+      fi
+      
+      project_dir='${{ parameters.deploymentPath }}'
+      if [ ! -d \"\$project_dir\" ]; then
+        echo '✗ ERROR: Deployment path does not exist: ${{ parameters.deploymentPath }}'
+        exit 1
+      fi
+      
+      echo 'Running dbt compile...'
+      if ! dbt compile --project-dir \"\$project_dir\"; then
+        echo '✗ ERROR: dbt compile failed'
+        exit 1
+      fi
+      
+      echo '✓ dbt compile completed successfully'
+    "
+  displayName: 'dbt compile test (DEV)'
+
+- script: |
+    echo "Running schema change DDLs for DEV environment..."
+    
+    sudo su - root -c "
+      # Check if repository path exists and change to it
+      if [ ! -d '${{ parameters.repoPath }}' ]; then
+        echo '✗ ERROR: Repository path does not exist: ${{ parameters.repoPath }}'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      if ! cd '${{ parameters.repoPath }}'; then
+        echo '✗ ERROR: Failed to change to repository directory: ${{ parameters.repoPath }}'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      echo '✓ Successfully changed to repository directory'
+      
+      # Check if schema change DDLs directory exists
+      ddl_path='${{ parameters.dbtSourcePath }}/schema_change_ddls'
+      if [ ! -d \"\$ddl_path\" ]; then
+        echo 'ℹ No schema change DDLs directory found, skipping...'
+        exit 0
+      fi
+      
+      echo '✓ Schema change DDLs directory found: '\$ddl_path
+      
+      # Check if DDL runner exists
+      ddl_runner=\"\$ddl_path/ddl_runner.py\"
+      if [ ! -f \"\$ddl_runner\" ]; then
+        echo 'ℹ No DDL runner found, skipping schema change DDLs...'
+        exit 0
+      fi
+      
+      echo '✓ DDL runner found: '\$ddl_runner
+      
+      # Check if python3.9 is available
+      if ! command -v python3.9 >/dev/null 2>&1; then
+        echo '✗ ERROR: python3.9 is not available'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      echo '✓ Python3.9 is available'
+      echo 'Starting schema change DDL execution...'
+      echo 'Target environment: dev'
+      echo 'DDL path: '\$ddl_path
+      
+      # Run Python DDL runner with verbose logging (similar to regression test runner)
+      if ! python3.9 \"\$ddl_runner\" --env dev --verbose --ddl-dir \"\$ddl_path\" --pipeline-run-id \"$(Build.BuildId)\"; then
+        echo '✗ ERROR: Schema change DDLs failed - stopping pipeline'
+        exit 1
+      fi
+      
+      echo '✓ Schema change DDLs completed successfully'
+    "
+  displayName: 'Run Schema Change DDLs'
+
+- ${{ if eq(parameters.skipAirflow, false) }}:
+  - script: |
+      echo "Running Airflow DEV DAG and waiting for completion..."
+      
+      sudo su - root -c "
+        # Check if airflow command is available
+        if ! command -v airflow >/dev/null 2>&1; then
+          echo '✗ ERROR: Airflow command is not available'
+          echo 'Pipeline will be terminated'
+          exit 1
+        fi
+        
+        echo '✓ Airflow command is available'
+        echo 'Triggering Airflow DEV DAG: ${{ parameters.airflowDAGName }}'
+        
+        # Trigger the DAG and capture the execution_date with error handling
+        if ! trigger_output=\$(airflow dags trigger ${{ parameters.airflowDAGName }} 2>&1); then
+          echo '✗ ERROR: Failed to trigger Airflow DAG: ${{ parameters.airflowDAGName }}'
+          echo \"Trigger output: \$trigger_output\"
+          echo 'Pipeline will be terminated'
+          exit 1
+        fi
+        
+        echo \"✓ DAG trigger output: \$trigger_output\"
+        
+        # Extract execution_date from the output (format: @ YYYY-MM-DDTHH:MM:SS+00:00:)
+        execution_date=\$(echo \"\$trigger_output\" | grep -oP '@ \\K[0-9T:\\+\\-]+(?=:)' | head -1)
+        
+        if [ -z \"\$execution_date\" ]; then
+          echo '✗ ERROR: Could not extract execution_date from trigger output'
+          echo \"Full trigger output: \$trigger_output\"
+          echo 'Pipeline will be terminated'
+          exit 1
+        fi
+        
+        echo \"DAG triggered with execution_date: \$execution_date\"
+        echo 'Waiting for DAG to complete...'
+        
+        # Wait for DAG to complete (check every 1 minute)
+        max_wait_time=$((${{ parameters.airflowTimeoutMinutes }} * 60))  # Convert minutes to seconds
+        wait_time=0
+        
+        while [ \$wait_time -lt \$max_wait_time ]; do
+          # Check DAG run state using airflow dags state command
+          echo \"Checking DAG run status... (waited \${wait_time}s)\"
+          
+          # Get DAG state with error handling
+          if ! full_output=\$(airflow dags state ${{ parameters.airflowDAGName }} \"\$execution_date\" 2>&1); then
+            echo \"Warning: Failed to get DAG state, retrying in next cycle...\"
+            echo \"Error output: \$full_output\"
+            sleep 60
+            wait_time=\$((wait_time + 60))
+            continue
+          fi
+          
+          # Try to extract state from the output
+          if echo \"\$full_output\" | grep -q \"success\"; then
+            state=\"success\"
+          elif echo \"\$full_output\" | grep -q \"failed\"; then
+            state=\"failed\"
+          elif echo \"\$full_output\" | grep -q \"running\"; then
+            state=\"running\"
+          elif echo \"\$full_output\" | grep -q \"up_for_retry\"; then
+            state=\"up_for_retry\"
+          else
+            state=\"unknown\"
+          fi
+          
+          echo \"Current DAG state: \$state\"
+          
+          if [ \"\$state\" = \"success\" ]; then
+            echo 'Airflow DEV DAG completed successfully!'
+            break
+          elif [ \"\$state\" = \"failed\" ]; then
+            echo 'X Airflow DEV DAG failed!'
+            exit 1
+          elif [ \"\$state\" = \"up_for_retry\" ]; then
+            echo 'DAG is up for retry, continuing to wait...'
+          elif [ \"\$state\" = \"unknown\" ]; then
+            echo \"Warning: Unknown DAG state. Command output: \$full_output\"
+          fi
+          
+          sleep 60
+          wait_time=\$((wait_time + 60))
+        done
+        
+        if [ \$wait_time -ge \$max_wait_time ]; then
+          echo 'ERROR: DAG did not complete within timeout period (${{ parameters.airflowTimeoutMinutes }} minutes)'
+          exit 1
+        fi
+      "
+    displayName: 'Run Airflow DEV DAG and Wait for Completion'
+
+- script: |
+    echo "Merging ${{ parameters.branchName }} to ${{ parameters.targetBranch }}..."
+    
+    if [ -z "${SYSTEM_ACCESSTOKEN:-}" ]; then
+      echo "✗ ERROR: SYSTEM_ACCESSTOKEN is empty in this step environment."
+      exit 1
+    fi
+    sudo env SYSTEM_ACCESSTOKEN=\"${SYSTEM_ACCESSTOKEN}\" bash -c "
+      if [ -z \"\${SYSTEM_ACCESSTOKEN:-}\" ]; then
+        echo '✗ ERROR: SYSTEM_ACCESSTOKEN did not propagate into root shell.'
+        exit 1
+      fi
+      token_clean=\$(printf '%s' \"\${SYSTEM_ACCESSTOKEN}\" | tr -d '\r\n')
+      if [ -z \"\${token_clean}\" ]; then
+        echo '✗ ERROR: SYSTEM_ACCESSTOKEN became empty after trimming.'
+        exit 1
+      fi
+
+      askpass_file=\"/root/.git-askpass.\$\$\"
+      printf '%s\n' \
+        '#!/usr/bin/env bash' \
+        'if echo $1 | grep -qi username; then' \
+        '  echo build' \
+        'else' \
+        '  echo $SYSTEM_ACCESSTOKEN' \
+        'fi' > \"\${askpass_file}\"
+      chmod 700 \"\${askpass_file}\"
+      trap 'rm -f \"\${askpass_file}\"' EXIT
+
+      export GIT_TERMINAL_PROMPT=0
+      export GCM_INTERACTIVE=Never
+      export GIT_ASKPASS=\"\${askpass_file}\"
+      export SSH_ASKPASS=\"\${askpass_file}\"
+      export GIT_CONFIG_COUNT=1
+      export GIT_CONFIG_KEY_0=credential.helper
+      export GIT_CONFIG_VALUE_0=
+
+      # Check if target repo path exists
+      if [ ! -d '${{ parameters.testRepoPath }}' ]; then
+        echo '✗ ERROR: Target repository path does not exist: ${{ parameters.testRepoPath }}'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      echo '✓ Target repository path exists: ${{ parameters.testRepoPath }}'
+      
+      # Navigate to target repo path with error handling
+      if ! cd '${{ parameters.testRepoPath }}'; then
+        echo '✗ ERROR: Failed to change to target repository directory: ${{ parameters.testRepoPath }}'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      echo '✓ Successfully changed to target repository directory'
+      
+      # Verify this is a git repository
+      if [ ! -d '.git' ]; then
+        echo '✗ ERROR: Target directory is not a git repository: ${{ parameters.testRepoPath }}'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      echo '✓ Confirmed target git repository'
+      
+      # Update target branch using fetch and reset (safer than pull)
+      echo 'Fetching target branch: ${{ parameters.targetBranch }}'
+      if ! git fetch origin ${{ parameters.targetBranch }}; then
+        echo '✗ ERROR: Failed to fetch target branch: ${{ parameters.targetBranch }}'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      echo 'Resetting to target branch: ${{ parameters.targetBranch }}'
+      if ! git reset --hard origin/${{ parameters.targetBranch }}; then
+        echo '✗ ERROR: Failed to reset to target branch: ${{ parameters.targetBranch }}'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      # Fetch latest source branch changes
+      echo 'Fetching source branch: ${{ parameters.branchName }}'
+      if ! git fetch origin ${{ parameters.branchName }}; then
+        echo '✗ ERROR: Failed to fetch source branch: ${{ parameters.branchName }}'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      # Merge source branch into target branch
+      echo 'Merging ${{ parameters.branchName }} into ${{ parameters.targetBranch }}'
+      if ! git merge origin/${{ parameters.branchName }} --no-ff -m 'Auto-merge: ${{ parameters.branchName }} to ${{ parameters.targetBranch }} after successful deployment'; then
+        echo '✗ ERROR: Failed to merge ${{ parameters.branchName }} into ${{ parameters.targetBranch }}'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      # Push the merge
+      echo 'Pushing merged changes to ${{ parameters.targetBranch }}'
+      if ! git push origin ${{ parameters.targetBranch }}; then
+        echo '✗ ERROR: Failed to push merged changes to ${{ parameters.targetBranch }}'
+        echo 'Pipeline will be terminated'
+        exit 1
+      fi
+      
+      echo '✓ Successfully merged ${{ parameters.branchName }} to ${{ parameters.targetBranch }}'
+    "
+  displayName: 'Merge to ${{ parameters.targetBranch }} Branch'
+  env:
+    SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+
+- script: |
+    echo "Fetching PR details for commit $(Build.SourceVersion)..."
+
+    if [ -z "${SYSTEM_ACCESSTOKEN:-}" ]; then
+      echo "✗ ERROR: SYSTEM_ACCESSTOKEN is empty in this step environment."
+      exit 1
+    fi
+
+    sudo env SYSTEM_ACCESSTOKEN="${SYSTEM_ACCESSTOKEN}" bash -c "
+      set -euo pipefail
+      script_path='$(Build.SourcesDirectory)/.azure-pipelines/ado_release_notes_automation.py'
+      if ! command -v python3.9 >/dev/null 2>&1; then
+        echo '✗ ERROR: python3.9 is not available in root shell.'
+        exit 1
+      fi
+      if [ ! -f \"\$script_path\" ]; then
+        echo \"✗ ERROR: Script not found: \$script_path\"
+        exit 1
+      fi
+      python3.9 \"\$script_path\" \
+        --commit-sha '$(Build.SourceVersion)' \
+        --token \"\${SYSTEM_ACCESSTOKEN}\" \
+        --write-snowflake \
+        --sf-config '${{ parameters.snowflakeConfigPath }}' \
+        --env '${{ parameters.environment }}' \
+        --pipeline-run-id '$(Build.BuildId)' \
+        --pretty
+    "
+  displayName: 'Upsert Release Notes to Snowflake'
+  condition: succeeded()
+  env:
+    SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+
+- script: |
+    echo "DEV job failed. Triggering automatic rollback (DDL + data + code)..."
+
+    if [ -z "${SYSTEM_ACCESSTOKEN:-}" ]; then
+      echo "✗ ERROR: SYSTEM_ACCESSTOKEN is empty in this step environment."
+      echo "Cannot run rollback git operations without credentials."
+      exit 1
+    fi
+
+    sudo env SYSTEM_ACCESSTOKEN=\"${SYSTEM_ACCESSTOKEN}\" bash -c "
+      if [ -z \"\${SYSTEM_ACCESSTOKEN:-}\" ]; then
+        echo '✗ ERROR: SYSTEM_ACCESSTOKEN did not propagate into root shell.'
+        exit 1
+      fi
+      token_clean=\$(printf '%s' \"\${SYSTEM_ACCESSTOKEN}\" | tr -d '\r\n')
+      if [ -z \"\${token_clean}\" ]; then
+        echo '✗ ERROR: SYSTEM_ACCESSTOKEN became empty after trimming.'
+        exit 1
+      fi
+
+      askpass_file=\"/root/.git-askpass.\$\$\"
+      printf '%s\n' \
+        '#!/usr/bin/env bash' \
+        'if echo $1 | grep -qi username; then' \
+        '  echo build' \
+        'else' \
+        '  echo $SYSTEM_ACCESSTOKEN' \
+        'fi' > \"\${askpass_file}\"
+      chmod 700 \"\${askpass_file}\"
+      trap 'rm -f \"\${askpass_file}\"' EXIT
+
+      if [ ! -d '${{ parameters.repoPath }}' ]; then
+        echo '✗ ERROR: Repository path does not exist: ${{ parameters.repoPath }}'
+        exit 1
+      fi
+      
+      if ! cd '${{ parameters.repoPath }}'; then
+        echo '✗ ERROR: Failed to change to repository directory: ${{ parameters.repoPath }}'
+        exit 1
+      fi
+      
+      if ! command -v python3.9 >/dev/null 2>&1; then
+        echo '✗ ERROR: python3.9 is not available'
+        exit 1
+      fi
+      
+      echo 'Running rollback/rollback_manager.py for env=dev (pipeline_run_id=$(Build.BuildId))'
+      GIT_TERMINAL_PROMPT=0 \
+      GCM_INTERACTIVE=Never \
+      GIT_ASKPASS=\"\${askpass_file}\" \
+      SSH_ASKPASS=\"\${askpass_file}\" \
+      GIT_CONFIG_COUNT=1 \
+      GIT_CONFIG_KEY_0=credential.helper \
+      GIT_CONFIG_VALUE_0= \
+      python3.9 rollback/rollback_manager.py \
+        --env dev \
+        --config '${{ parameters.snowflakeConfigPath }}' \
+        --backup-config '${{ parameters.backupConfigPath }}' \
+        --archive-db '${{ parameters.backupArchiveDb }}' \
+        --archive-schema '${{ parameters.backupArchiveSchema }}' \
+        --pipeline-run-id '$(Build.BuildId)'
+    "
+  displayName: 'Rollback on Failure (DEV)'
+  condition: failed()
+  env:
+    SYSTEM_ACCESSTOKEN: $(System.AccessToken)
